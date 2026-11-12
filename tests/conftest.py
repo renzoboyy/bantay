@@ -1,0 +1,32 @@
+from pathlib import Path
+
+import psycopg
+import pytest
+
+# Same credentials as docker-compose.yml and CI; tests use their own database so dev data is never touched.
+ADMIN_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay"
+TEST_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay_test"
+SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_database():
+    with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
+        if not admin.execute("SELECT 1 FROM pg_database WHERE datname = 'bantay_test'").fetchone():
+            admin.execute("CREATE DATABASE bantay_test")
+
+
+@pytest.fixture
+def conn():
+    """A fresh, empty schema for every test."""
+    with psycopg.connect(TEST_URL, autocommit=True) as c:
+        c.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        c.execute(SCHEMA)
+        yield c
+
+
+@pytest.fixture
+def institution_id(conn):
+    return conn.execute(
+        "INSERT INTO institutions (name, kind) VALUES ('Sample Bank', 'bank') RETURNING id"
+    ).fetchone()[0]
