@@ -1,11 +1,13 @@
 """Reset the database and fill it with synthetic accounts and transfers.
 
 Run from the repo root:  python -m scripts.seed
+With --if-empty it does nothing when the database already has tables (used when the container starts).
 Everything here is invented. Institution and holder names do not refer to real banks or people.
 """
 
 import os
 import random
+import sys
 from pathlib import Path
 from uuid import uuid4
 
@@ -29,6 +31,9 @@ OPENING_TOTAL = OPENING_CENTAVOS * (len(HOLDERS) + 1)  # +1 for the new account 
 def main():
     rng = random.Random(7)  # fixed seed: the same data every run, so demos and screenshots match
     with psycopg.connect(os.environ.get("DATABASE_URL", DEV_URL), autocommit=True) as conn:
+        if "--if-empty" in sys.argv and conn.execute("SELECT to_regclass('public.accounts')").fetchone()[0]:
+            print("Database already has data, leaving it as it is.")
+            return
         conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
         conn.execute(SCHEMA)
         with conn.cursor() as cur:

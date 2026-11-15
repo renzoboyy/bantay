@@ -1,3 +1,5 @@
+# `docker compose up --build` runs the whole system: database, API and web UI.
+# `docker compose up -d db` runs only the database, for local development and tests.
 services:
   db:
     image: postgres:16
@@ -9,6 +11,31 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bantay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://bantay:bantay_dev@db:5432/bantay
+      # Optional language-model case summary. Off unless both are set in a local .env file.
+      BANTAY_LLM_SUMMARY: ${BANTAY_LLM_SUMMARY:-0}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: web
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
