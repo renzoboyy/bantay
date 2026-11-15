@@ -1,0 +1,193 @@
+# Architecture
+
+## Components
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI["Web UI (Next.js)<br/>case queue · case page · send money"]
+    end
+    subgraph API["API (FastAPI)"]
+        L["ledger.py<br/>moves money"]
+        F["fraud.py<br/>four rules"]
+        C["cases.py<br/>analyst actions + audit log"]
+        S["summary.py<br/>case summary"]
+    end
+    DB[("PostgreSQL<br/>constraints · row locks · triggers")]
+    LLM["Language model API<br/>(optional, off by default)"]
+
+    UI -- "JSON over HTTP" --> API
+    L --> F
+    L --> C
+    C --> L
+    L & F & C --> DB
+    S -. "case facts only" .-> LLM
+```
+
+Three rules shape the code:
+
+1. **Only `ledger.py` moves money.** Case actions call `ledger.settle()`; nothing else writes ledger entries or balances.
+2. **The database is the last line of defence.** `CHECK (balance_centavos >= 0)`, `UNIQUE (idempotency_key)`, the amount limit and the append-only triggers hold even if the Python code has a bug.
+3. **Plain SQL, no ORM.** Transactions, locks and constraints stay visible in the code.
+
+## What happens when Maria sends ₱5,000
+
+Everything inside the box is one database transaction: it all commits or none of it does.
+
+```mermaid
+sequenceDiagram
+    participant App as Maria's app
+    participant API
+    participant DB as PostgreSQL
+
+    App->>API: POST /transfers (idempotency key, from, to, amount)
+    API->>API: amount above ₱0 and at most ₱50,000? different accounts?
+    rect rgb(240, 240, 235)
+    note over API,DB: one transaction
+    API->>DB: lock both account rows, lowest id first (SELECT ... FOR UPDATE)
+    API->>DB: insert transfer ... ON CONFLICT (key) DO NOTHING
+    alt key already used
+        DB-->>API: nothing inserted
+        API-->>App: the original transfer (no money moves)
+    else new key
+        API->>API: balance enough? (else roll back, nothing saved)
+        API->>DB: fraud facts: recent sends, recent receipts, account age
+        alt no rule fires
+            API->>DB: entries: Maria −5,000 · Ben +5,000
+        else a rule fires
+            API->>DB: status = held, save reasons, open case
+            API->>DB: entries: Maria −5,000 · Suspense +5,000
+        end
+    end
+    end
+    API-->>App: transfer with status and reasons
+```
+
+### Why each step is where it is
+
+| Step | Why |
+| --- | --- |
+| Lock both rows first | Without the lock, two transfers read the same balance and both spend it. It comes before the insert because the insert's foreign keys take a weaker lock on the same rows, and two transfers upgrading from that at once deadlock. The concurrency test found this. |
+| Lowest id first | Maria→Ben and Ben→Maria at the same moment would otherwise each hold one row and wait for the other forever. A fixed order means one simply waits. |
+| Claim the key with `ON CONFLICT DO NOTHING` | The database decides whether a key is new, atomically. A retry gets the original back and no money moves. The same key with different details is refused. |
+| Balance check after the lock | The balance read under the lock cannot change before the transfer commits. |
+| Fraud rules inside the transaction | They read the sender's history while the sender is locked, so two fast transfers are judged one after the other and cannot both slip under the velocity rule. |
+| Two entries, one statement | Every posting is a balanced pair, so a transfer's entries always sum to zero. |
+
+## Holding money: the suspense account
+
+A held transfer still takes the money from the sender. It parks it in Bantay's own **suspense account** instead of delivering it.
+
+```mermaid
+flowchart LR
+    M["Maria<br/>−48,000"] -- "held" --> S(("Suspense"))
+    S -- "release" --> B["Ben<br/>+48,000"]
+    S -- "reject" --> M2["Maria<br/>+48,000"]
+```
+
+Each arrow is a normal balanced pair of entries under the same transfer, so a held-then-released transfer has four entries that sum to zero. The sender cannot spend held money a second time, and a release can never fail for lack of funds. Lock order stays consistent because the suspense row is always touched after the customer rows.
+
+## Case states
+
+```mermaid
+stateDiagram-v2
+    [*] --> open: fraud rule fires
+    open --> open: hold (note only)
+    open --> escalated: escalate
+    open --> released: release
+    open --> rejected: reject
+    escalated --> escalated: hold (note only)
+    escalated --> released: release (senior only)
+    escalated --> rejected: reject (senior only)
+    released --> [*]
+    rejected --> [*]
+```
+
+| Action | Who | Effect on the money |
+| --- | --- | --- |
+| hold | any analyst | none; logs "looked at it, keep holding" |
+| escalate | any analyst | none; hands the decision to a senior |
+| release | any analyst on an open case; senior only once escalated | suspense → receiver |
+| reject | same as release | suspense → sender |
+
+Every action needs a note. The status change, the money movement and the audit entry commit in one transaction. The case row is locked first, so two analysts acting at once are handled one after the other and the second is told the case is closed.
+
+## Fraud rules
+
+| Rule | Fires when | The scam it is aimed at |
+| --- | --- | --- |
+| Velocity | the sender already made 5 or more transfers in the last 10 minutes | an account taken over and drained in many quick transfers |
+| Near limit | the amount is ₱45,000 or more | moving the most money possible per transfer |
+| New account | the sender's account is under 24 hours old and the amount is ₱10,000 or more | accounts opened only to move stolen money |
+| Rapid in-and-out | the sender received ₱5,000 or more in the last 10 minutes and sends 80% or more of it on | mule accounts passing money along |
+
+Any rule that fires holds the transfer. Thresholds are constants at the top of `app/fraud.py`. The rules are deliberately simple: an analyst, or an interviewer, can see exactly why a transfer was held.
+
+## Data model
+
+```mermaid
+erDiagram
+    institutions ||--o{ accounts : has
+    accounts ||--o{ transfers : sends
+    accounts ||--o{ transfers : receives
+    transfers ||--|{ ledger_entries : "posts (pairs)"
+    accounts ||--o{ ledger_entries : affects
+    transfers ||--o{ fraud_flags : "flagged by"
+    transfers ||--o| cases : "opens (if held)"
+    cases ||--|{ case_events : "audit log"
+    analysts ||--o{ case_events : acts
+
+    accounts {
+        bigint balance_centavos "CHECK >= 0"
+        text kind "customer or suspense"
+    }
+    transfers {
+        uuid idempotency_key "UNIQUE"
+        bigint amount_centavos "CHECK 1 to 5,000,000"
+        text status "completed, held or rejected"
+    }
+    ledger_entries {
+        bigint amount_centavos "append-only"
+    }
+    cases {
+        text status "open, escalated, released or rejected"
+    }
+    case_events {
+        text action "append-only"
+        text note
+    }
+    analysts {
+        text role "analyst or senior"
+    }
+```
+
+Money is always whole centavos in `BIGINT` (₱1.00 = 100). There are no floats anywhere in the money path, including the web UI's amount parser.
+
+## Where a language model fits, and where it does not
+
+| Place | Decision | Why |
+| --- | --- | --- |
+| Moving money | Never | Must be exact and repeatable. A constraint and a transaction give that; a model does not. |
+| Deciding to hold a transfer | Never | The decision must be explainable and identical for identical inputs. Rules are; so is the simple ML score planned for Phase 4. A model can also be steered by text it reads, and transfer data contains text that fraudsters control. |
+| Releasing or rejecting | Never | A person is accountable for that decision, and the audit log records which person. |
+| Summarising a case for the analyst | Optional | It only restates facts already on the page, a wrong sentence is cheap to spot, and the template is always there as a fallback. |
+
+Guardrails on the one allowed use: off by default; the model sees only the case's facts, with amounts pre-formatted so it does no arithmetic; its output is displayed and never parsed or acted on; analyst notes are passed as data with an instruction to ignore any instructions inside them; any failure falls back to the template. With real customer data there would be one more question to answer first: whether case details may be sent to an outside provider at all.
+
+## Known limits
+
+Marked in the code as `shortcut:` comments.
+
+- **No real login.** The analyst is whoever the `X-Analyst-Id` header says. Fine for a synthetic demo, not for anything else.
+- **No connection pool.** One connection per request.
+- **Zero-sum is enforced by code and tests, not by the database.** `ledger.py` is the only writer; a constraint trigger would be the next step if that changed.
+- **Opening balances have no ledger entries.** The seed sets them directly, so the invariant tested is "balance = opening balance + sum of entries".
+- **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.
+- **Summaries are regenerated on every view.**
+
+## Terms used here that are not in the glossary yet
+
+- **Suspense account:** an account owned by the operator where money waits while its final destination is undecided.
+- **Mule account:** an account, often belonging to a real person recruited by fraudsters, used to pass stolen money along.
+- **Velocity:** how many transactions an account makes in a short time.
+- **Audit log:** an append-only record of who did what, when and why.

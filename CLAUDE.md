@@ -20,5 +20,12 @@ Bantay is a simulated instant-transfer ledger with fraud monitoring. Read `SPEC.
 - Project docs (README, SPEC, GLOSSARY, DECISIONS) are written in the owner's voice. Never mention Claude or AI in them.
 
 ## Running locally
-- `docker compose up -d` starts Postgres.
-- `.\.venv\Scripts\activate` then `pytest` runs the tests against a separate `bantay_test` database.
+- `docker compose up --build` runs everything (db, API on 8000, web on 3000). `docker compose up -d db` runs only Postgres.
+- `.\.venv\Scriptsctivate` then `pytest` runs the API tests against a separate `bantay_test` database.
+- `python -m scripts.seed` resets the dev database with synthetic data.
+- In `web/`: `npm test`, `npm run build`, `npm run dev`. Read `web/AGENTS.md` before changing Next.js code.
+
+## Safeguards
+- Each safeguard in `app/ledger.py` and `app/cases.py` has a test that fails without it (`tests/test_safeguards.py`, the double-release test in `tests/test_cases.py`). Keep that true when changing either file.
+- Only `app/ledger.py` writes ledger entries or balances.
+- A language model may only be used where `docs/ARCHITECTURE.md` says it may.
