@@ -4,6 +4,7 @@ export type Flag = { rule: string; reason: string };
 export type Account = { id: number; holder_name: string; balance_centavos: number; institution: string };
 export type Analyst = { id: number; name: string; role: "analyst" | "senior" };
 export type Transfer = { id: number; amount_centavos: number; status: "completed" | "held" | "rejected"; flags: Flag[] };
+export type Summary = { text: string; source: "template" | "model" };
 export type CaseStatus = "open" | "escalated" | "released" | "rejected";
 export type CaseEvent = { action: string; note: string; created_at: string; analyst: string | null; analyst_role: string | null };
 export type Case = {

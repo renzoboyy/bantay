@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app import cases, ledger
+from app import cases, ledger, summary
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
@@ -81,6 +81,15 @@ def list_cases(status: Literal["open", "escalated", "released", "rejected"] | No
 def read_case(case_id: int, conn=Depends(get_conn)):
     try:
         return cases.detail(conn, case_id)
+    except cases.CaseNotFound as e:
+        raise HTTPException(404, str(e))
+
+
+@app.get("/cases/{case_id}/summary")
+# shortcut: drafted again on every view, store it per case event if model cost or latency starts to matter
+def read_case_summary(case_id: int, conn=Depends(get_conn)):
+    try:
+        return summary.summarize(cases.detail(conn, case_id))
     except cases.CaseNotFound as e:
         raise HTTPException(404, str(e))
 

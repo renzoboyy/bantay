@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, Case, peso, RULE_LABELS, when } from "@/lib/api";
+import { api, Case, peso, RULE_LABELS, Summary, when } from "@/lib/api";
 import { useAnalyst } from "../../shell";
 
 const ACTIONS = [
@@ -25,6 +25,7 @@ export default function CasePage() {
   const { id } = useParams<{ id: string }>();
   const analyst = useAnalyst();
   const [found, setFound] = useState<Case | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,6 +33,13 @@ export default function CasePage() {
   useEffect(() => {
     api<Case>(`/cases/${id}`).then(setFound).catch((e) => setError(e.message));
   }, [id]);
+
+  // Loaded separately and after every action, so a slow or failed summary never blocks the case itself.
+  const lastEvent = found?.events?.length;
+  useEffect(() => {
+    if (lastEvent === undefined) return;
+    api<Summary>(`/cases/${id}/summary`).then(setSummary).catch(() => setSummary(null));
+  }, [id, lastEvent]);
 
   async function act(action: string) {
     if (!analyst) return;
@@ -98,6 +106,14 @@ export default function CasePage() {
           </div>
         </dl>
       </section>
+
+      {summary && (
+        <>
+          <h2>Summary</h2>
+          <p>{summary.text}</p>
+          {summary.source === "model" && <p className="hint">Drafted by a language model from the facts on this page. Check it against them before relying on it.</p>}
+        </>
+      )}
 
       <h2>Why it was held</h2>
       <ul className="reasons">
