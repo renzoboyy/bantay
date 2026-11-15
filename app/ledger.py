@@ -2,6 +2,8 @@
 
 from psycopg.rows import dict_row
 
+from app import fraud
+
 LIMIT_CENTAVOS = 5_000_000  # ₱50,000 per transfer
 
 
@@ -38,7 +40,16 @@ def _post(cur, transfer_id, from_id, to_id, amount):
 
 
 def get_transfer(cur, transfer_id):
-    return cur.execute("SELECT * FROM transfers WHERE id = %s", (transfer_id,)).fetchone()
+    """A transfer with the fraud reasons attached to it, if any."""
+    return cur.execute(
+        "SELECT t.*, coalesce((SELECT json_agg(json_build_object('rule', rule, 'reason', reason) ORDER BY id)"
+        " FROM fraud_flags WHERE transfer_id = t.id), '[]'::json) AS flags FROM transfers t WHERE t.id = %s",
+        (transfer_id,),
+    ).fetchone()
+
+
+def suspense_id(cur):
+    return cur.execute("SELECT id FROM accounts WHERE kind = 'suspense'").fetchone()["id"]
 
 
 def transfer(conn, idempotency_key, from_id, to_id, amount):
@@ -74,10 +85,23 @@ def transfer(conn, idempotency_key, from_id, to_id, amount):
             original = cur.execute("SELECT * FROM transfers WHERE idempotency_key = %s", (idempotency_key,)).fetchone()
             if (original["from_account_id"], original["to_account_id"], original["amount_centavos"]) != (from_id, to_id, amount):
                 raise IdempotencyConflict("This idempotency key was already used for a different transfer.")
-            return original
+            return get_transfer(cur, original["id"])
 
         # Raising here rolls the whole transaction back, including the claimed key, so a retry can succeed later.
         if balances[from_id] < amount:
             raise InsufficientFunds("The sender does not have enough balance.")
+
+        # Fraud (R5): judged here, inside the transaction and under the sender's lock.
+        flags = fraud.check(cur, claimed["id"], from_id, amount)
+        if flags:
+            # A held transfer still takes the money from the sender, but parks it in the suspense account
+            # instead of delivering it. The sender cannot spend it again while an analyst decides.
+            # The suspense row is only ever locked after the customer rows, so lock order stays consistent.
+            cur.execute("UPDATE transfers SET status = 'held' WHERE id = %s", (claimed["id"],))
+            cur.executemany(
+                "INSERT INTO fraud_flags (transfer_id, rule, reason) VALUES (%s, %s, %s)",
+                [(claimed["id"], rule, reason) for rule, reason in flags],
+            )
+            to_id = suspense_id(cur)
         _post(cur, claimed["id"], from_id, to_id, amount)
         return get_transfer(cur, claimed["id"])

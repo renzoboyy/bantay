@@ -49,7 +49,7 @@ def test_api_transfer(conn, accounts):
     assert r.status_code == 201
     assert r.json()["amount_centavos"] == 500000
     assert client.get("/health").json() == {"status": "ok"}
-    assert [a["balance_centavos"] for a in client.get("/accounts").json()] == [500000, 1500000]
+    assert {a["holder_name"]: a["balance_centavos"] for a in client.get("/accounts").json()} == {"Maria": 500000, "Ben": 1500000}
 
 
 def test_api_unknown_account_is_404(conn, accounts):
