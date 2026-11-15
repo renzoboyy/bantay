@@ -1,14 +1,24 @@
 from uuid import UUID
 
+import os
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import cases, ledger
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
+
+# The web UI runs on another origin (port 3000), so the browser needs permission to call this API.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class TransferRequest(BaseModel):
