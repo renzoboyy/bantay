@@ -36,5 +36,7 @@ def create_transfer(req: TransferRequest, conn=Depends(get_conn)):
         return ledger.transfer(conn, req.idempotency_key, req.from_account_id, req.to_account_id, req.amount_centavos)
     except ledger.AccountNotFound as e:
         raise HTTPException(404, str(e))
+    except ledger.IdempotencyConflict as e:
+        raise HTTPException(409, str(e))
     except ledger.TransferError as e:
         raise HTTPException(422, str(e))
