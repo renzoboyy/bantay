@@ -122,11 +122,13 @@ def test_api_case_queue(conn, analysts, held_case):
     assert client.get("/cases?status=released").json() == []
     assert client.get("/cases?status=nonsense").status_code == 422
     assert client.get("/cases/999999").status_code == 404
+    assert client.get("/cases/99999999999999999999999").status_code == 422  # too big for the database, refused cleanly
 
     url = f"/cases/{held_case}/actions"
     assert client.post(url, json={"action": "release", "note": "x"}).status_code == 422  # no analyst header
     assert client.post(url, json={"action": "delete", "note": "x"}, headers={"X-Analyst-Id": str(andrea)}).status_code == 422
     assert client.post(url, json={"action": "release", "note": ""}, headers={"X-Analyst-Id": str(andrea)}).status_code == 422
+    assert client.post(url, json={"action": "release", "note": "x" * 2001}, headers={"X-Analyst-Id": str(andrea)}).status_code == 422
     assert client.post(url, json={"action": "escalate", "note": "Needs a senior."}, headers={"X-Analyst-Id": str(andrea)}).json()["status"] == "escalated"
     assert client.post(url, json={"action": "release", "note": "ok"}, headers={"X-Analyst-Id": str(andrea)}).status_code == 403
 

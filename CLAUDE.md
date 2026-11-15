@@ -21,7 +21,7 @@ Bantay is a simulated instant-transfer ledger with fraud monitoring. Read `SPEC.
 
 ## Running locally
 - `docker compose up --build` runs everything (db, API on 8000, web on 3000). `docker compose up -d db` runs only Postgres.
-- `.\.venv\Scriptsctivate` then `pytest` runs the API tests against a separate `bantay_test` database.
+- `.\.venv\Scripts\activate` then `pytest` runs the API tests against a separate `bantay_test` database.
 - `python -m scripts.seed` resets the dev database with synthetic data.
 - In `web/`: `npm test`, `npm run build`, `npm run dev`. Read `web/AGENTS.md` before changing Next.js code.
 

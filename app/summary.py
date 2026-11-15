@@ -6,6 +6,7 @@ is only ever displayed: it cannot move money, change a case, or influence whethe
 """
 
 import json
+import logging
 import os
 
 from app.fraud import peso
@@ -72,6 +73,7 @@ def summarize(case):
         try:
             return {"text": _draft(case), "source": "model"}
         except Exception:  # noqa: BLE001
-            # The summary is a convenience. A missing key, a timeout or a refusal must never break the case page.
-            pass
+            # The summary is a convenience. A missing key, a timeout or a refusal must never break the case page,
+            # but it is logged so a misconfigured key does not go unnoticed.
+            logging.getLogger(__name__).warning("Model summary failed, using the template.", exc_info=True)
     return {"text": template(case), "source": "template"}
