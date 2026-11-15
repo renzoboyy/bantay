@@ -1,0 +1,119 @@
+"""One test per safeguard. Each fails if its safeguard is removed from app/ledger.py."""
+
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from app import ledger
+from app.main import app
+from tests.conftest import TEST_URL, balance
+
+client = TestClient(app)
+
+
+def in_threads(n, fn):
+    """Run fn(connection, i) on n threads, each with its own connection. Returns results or exceptions."""
+
+    def run(i):
+        with psycopg.connect(TEST_URL, autocommit=True) as c:
+            try:
+                return fn(c, i)
+            except Exception as e:
+                return e
+
+    with ThreadPoolExecutor(n) as pool:
+        return list(pool.map(run, range(n)))
+
+
+# --- Idempotency (R2) ---
+
+
+def test_same_key_pays_once_and_returns_original(conn, accounts):
+    maria, ben = accounts
+    key = uuid4()
+    first = ledger.transfer(conn, key, maria, ben, 500000)
+    again = ledger.transfer(conn, key, maria, ben, 500000)
+    assert again == first
+    assert balance(conn, maria) == 500000
+    assert conn.execute("SELECT count(*) FROM ledger_entries").fetchone()[0] == 2
+
+
+def test_same_key_at_the_same_time_pays_once(conn, accounts):
+    maria, ben = accounts
+    key = uuid4()
+    results = in_threads(8, lambda c, i: ledger.transfer(c, key, maria, ben, 100000))
+    assert len({r["id"] for r in results}) == 1
+    assert balance(conn, maria) == 900000
+
+
+def test_same_key_with_different_details_is_refused(conn, accounts):
+    maria, ben = accounts
+    key = uuid4()
+    ledger.transfer(conn, key, maria, ben, 500000)
+    with pytest.raises(ledger.IdempotencyConflict):
+        ledger.transfer(conn, key, maria, ben, 100)
+    body = {"idempotency_key": str(key), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 100}
+    assert client.post("/transfers", json=body).status_code == 409
+
+
+def test_failed_transfer_does_not_use_up_the_key(conn, accounts):
+    maria, ben = accounts
+    key = uuid4()
+    with pytest.raises(ledger.InsufficientFunds):
+        ledger.transfer(conn, key, maria, ben, 2000000)
+    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    assert ledger.transfer(conn, key, maria, ben, 2000000)["status"] == "completed"
+
+
+# --- Row locking (R3) ---
+
+
+def test_concurrent_transfers_cannot_overdraw(conn, accounts):
+    maria, ben = accounts  # Maria has ₱10,000; 20 people try to take ₱1,000 each at once
+    results = in_threads(20, lambda c, i: ledger.transfer(c, uuid4(), maria, ben, 100000))
+    failures = [r for r in results if isinstance(r, Exception)]
+    # Exactly ten fit. The rest must be refused by the balance check, not crash into the DB constraint.
+    assert len(failures) == 10
+    assert all(isinstance(f, ledger.InsufficientFunds) for f in failures)
+    assert balance(conn, maria) == 0
+    assert balance(conn, ben) == 2000000
+
+
+def test_opposite_transfers_do_not_deadlock(conn, accounts):
+    maria, ben = accounts
+
+    def back_and_forth(c, i):
+        a, b = (maria, ben) if i % 2 else (ben, maria)
+        for _ in range(25):
+            ledger.transfer(c, uuid4(), a, b, 100)
+
+    assert in_threads(8, back_and_forth) == [None] * 8
+    assert balance(conn, maria) + balance(conn, ben) == 2000000
+    assert conn.execute("SELECT sum(amount_centavos) FROM ledger_entries").fetchone()[0] == 0
+
+
+# --- Amount limit (R4) ---
+
+
+@pytest.mark.parametrize("amount", [0, -100, 5000001])
+def test_amount_outside_limit_is_rejected(conn, accounts, amount):
+    maria, ben = accounts
+    with pytest.raises(ledger.InvalidTransfer):
+        ledger.transfer(conn, uuid4(), maria, ben, amount)
+    body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": ben, "amount_centavos": amount}
+    assert client.post("/transfers", json=body).status_code == 422
+
+
+def test_exactly_the_limit_is_allowed(conn, accounts):
+    maria, ben = accounts
+    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    assert ledger.transfer(conn, uuid4(), maria, ben, 5000000)["status"] == "completed"
+
+
+def test_sending_to_yourself_is_rejected(conn, accounts):
+    maria, _ = accounts
+    with pytest.raises(ledger.InvalidTransfer):
+        ledger.transfer(conn, uuid4(), maria, maria, 100)

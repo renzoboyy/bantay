@@ -2,6 +2,8 @@
 
 from psycopg.rows import dict_row
 
+LIMIT_CENTAVOS = 5_000_000  # ₱50,000 per transfer
+
 
 class TransferError(Exception):
     """A transfer that was refused. Nothing was saved."""
@@ -12,6 +14,14 @@ class AccountNotFound(TransferError):
 
 
 class InsufficientFunds(TransferError):
+    pass
+
+
+class InvalidTransfer(TransferError):
+    pass
+
+
+class IdempotencyConflict(TransferError):
     pass
 
 
@@ -33,19 +43,41 @@ def get_transfer(cur, transfer_id):
 
 def transfer(conn, idempotency_key, from_id, to_id, amount):
     """Send `amount` centavos from one account to another. All of it happens or none of it does."""
+    if not 0 < amount <= LIMIT_CENTAVOS:
+        raise InvalidTransfer("Amount must be above ₱0 and at most ₱50,000.")
+    if from_id == to_id:
+        raise InvalidTransfer("Sender and receiver must be different accounts.")
+
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        # Locking (R3): lock both account rows before anything else, always in ascending id order.
+        # Without the lock two transfers could both read the same balance and both spend it.
+        # Without the fixed order, A->B and B->A at the same time would deadlock.
+        # It has to come before the INSERT below: that INSERT's foreign keys take a weaker lock on the
+        # same rows, and two transfers upgrading from it at once deadlock each other.
         balances = {
             row["id"]: row["balance_centavos"]
-            for row in cur.execute("SELECT id, balance_centavos FROM accounts WHERE id = ANY(%s)", ([from_id, to_id],))
+            for row in cur.execute(
+                "SELECT id, balance_centavos FROM accounts WHERE id = ANY(%s) ORDER BY id FOR UPDATE", ([from_id, to_id],)
+            )
         }
         if len(balances) < 2:
             raise AccountNotFound("Sender or receiver account does not exist.")
+
+        # Idempotency (R2): claim the key. If it was already used, nothing is inserted and the original
+        # transfer is returned, so a retried request can never pay twice.
+        claimed = cur.execute(
+            "INSERT INTO transfers (idempotency_key, from_account_id, to_account_id, amount_centavos)"
+            " VALUES (%s, %s, %s, %s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
+            (idempotency_key, from_id, to_id, amount),
+        ).fetchone()
+        if claimed is None:
+            original = cur.execute("SELECT * FROM transfers WHERE idempotency_key = %s", (idempotency_key,)).fetchone()
+            if (original["from_account_id"], original["to_account_id"], original["amount_centavos"]) != (from_id, to_id, amount):
+                raise IdempotencyConflict("This idempotency key was already used for a different transfer.")
+            return original
+
+        # Raising here rolls the whole transaction back, including the claimed key, so a retry can succeed later.
         if balances[from_id] < amount:
             raise InsufficientFunds("The sender does not have enough balance.")
-        transfer_id = cur.execute(
-            "INSERT INTO transfers (idempotency_key, from_account_id, to_account_id, amount_centavos)"
-            " VALUES (%s, %s, %s, %s) RETURNING id",
-            (idempotency_key, from_id, to_id, amount),
-        ).fetchone()["id"]
-        _post(cur, transfer_id, from_id, to_id, amount)
-        return get_transfer(cur, transfer_id)
+        _post(cur, claimed["id"], from_id, to_id, amount)
+        return get_transfer(cur, claimed["id"])

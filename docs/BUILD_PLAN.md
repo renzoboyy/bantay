@@ -18,9 +18,9 @@ How Bantay gets from a schema to a working, documented system. Each step is one 
 
 **Held money goes to a suspense account.** A held transfer moves the money from the sender to a system "suspense" account. Release moves it on to the receiver; reject moves it back to the sender. Every one of those is a normal double-entry posting, so the zero-sum rule holds at every moment and the sender cannot spend held money twice. Rejected: holding with no ledger entries (the sender could spend the money while the case is open, so release could fail).
 
-**Locking order.** A transfer locks the account rows it touches with `SELECT ... FOR UPDATE` in ascending id order. Two transfers going opposite ways between the same pair then wait for each other instead of deadlocking.
+**Locking order.** A transfer first locks the account rows it touches with `SELECT ... FOR UPDATE` in ascending id order. Two transfers going opposite ways between the same pair then wait for each other instead of deadlocking. The lock comes before the transfer row is inserted: the insert's foreign keys take a weaker lock on the same account rows, and two transfers upgrading from it at the same time deadlock (found by the concurrency test).
 
-**Idempotency lives in the database.** The transfer row is inserted first with `ON CONFLICT (idempotency_key) DO NOTHING`. If nothing was inserted, the key was already used and the original transfer is returned. The same key with different details is refused (409).
+**Idempotency lives in the database.** After locking, the transfer row is inserted with `ON CONFLICT (idempotency_key) DO NOTHING`. If nothing was inserted, the key was already used and the original transfer is returned. The same key with different details is refused (409). A transfer that fails rolls back its key too, so a retry can succeed later.
 
 **Fraud rules run inside the transfer transaction.** They read the sender's recent history while the sender row is locked, so two simultaneous transfers cannot both slip under a velocity rule. Any rule that fires holds the transfer. Four rules: velocity, amount near the limit, new-account burst, rapid in-and-out.
 
