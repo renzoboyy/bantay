@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import psycopg
@@ -6,6 +7,7 @@ import pytest
 # Same credentials as docker-compose.yml and CI; tests use their own database so dev data is never touched.
 ADMIN_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay"
 TEST_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay_test"
+os.environ["DATABASE_URL"] = TEST_URL  # the API under test must use the test database too
 SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding="utf-8")
 
 
@@ -30,3 +32,18 @@ def institution_id(conn):
     return conn.execute(
         "INSERT INTO institutions (name, kind) VALUES ('Sample Bank', 'bank') RETURNING id"
     ).fetchone()[0]
+
+
+@pytest.fixture
+def accounts(conn, institution_id):
+    """Maria and Ben, each with ₱10,000."""
+    rows = conn.execute(
+        "INSERT INTO accounts (institution_id, holder_name, balance_centavos)"
+        " VALUES (%s, 'Maria', 1000000), (%s, 'Ben', 1000000) RETURNING id",
+        (institution_id, institution_id),
+    ).fetchall()
+    return rows[0][0], rows[1][0]
+
+
+def balance(conn, account_id):
+    return conn.execute("SELECT balance_centavos FROM accounts WHERE id = %s", (account_id,)).fetchone()[0]
