@@ -21,6 +21,7 @@ HOLDERS = [
     "Noel B.", "Grace L.", "Dante C.", "Joy R.", "Mark E.", "Ella F.", "Vic N.", "Rosa Q.",
     "Leo H.", "Mia K.", "Art J.", "Bea O.", "Sam U.", "Kim W.", "Ray Y.", "Dina Z.",
 ]
+ANALYSTS = [("Andrea (analyst)", "analyst"), ("Miguel (analyst)", "analyst"), ("Sofia (senior)", "senior")]
 OPENING_CENTAVOS = 6_000_000  # every account starts with ₱60,000
 OPENING_TOTAL = OPENING_CENTAVOS * (len(HOLDERS) + 1)  # +1 for the new account in the fraud scenarios
 
@@ -30,6 +31,8 @@ def main():
     with psycopg.connect(os.environ.get("DATABASE_URL", DEV_URL), autocommit=True) as conn:
         conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
         conn.execute(SCHEMA)
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO analysts (name, role) VALUES (%s, %s)", ANALYSTS)
         institution_ids = [
             conn.execute("INSERT INTO institutions (name, kind) VALUES (%s, %s) RETURNING id", row).fetchone()[0]
             for row in INSTITUTIONS

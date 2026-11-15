@@ -1,9 +1,11 @@
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from typing import Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from app import ledger
+from app import cases, ledger
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
@@ -14,6 +16,11 @@ class TransferRequest(BaseModel):
     from_account_id: int
     to_account_id: int
     amount_centavos: int
+
+
+class CaseAction(BaseModel):
+    action: Literal["hold", "escalate", "release", "reject"]
+    note: str
 
 
 @app.get("/health")
@@ -47,4 +54,37 @@ def create_transfer(req: TransferRequest, conn=Depends(get_conn)):
     except ledger.IdempotencyConflict as e:
         raise HTTPException(409, str(e))
     except ledger.TransferError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/analysts")
+def list_analysts(conn=Depends(get_conn)):
+    return conn.execute("SELECT id, name, role FROM analysts ORDER BY id").fetchall()
+
+
+@app.get("/cases")
+def list_cases(status: Literal["open", "escalated", "released", "rejected"] | None = None, conn=Depends(get_conn)):
+    return cases.find(conn, status=status)
+
+
+@app.get("/cases/{case_id}")
+def read_case(case_id: int, conn=Depends(get_conn)):
+    try:
+        return cases.detail(conn, case_id)
+    except cases.CaseNotFound as e:
+        raise HTTPException(404, str(e))
+
+
+@app.post("/cases/{case_id}/actions")
+# shortcut: the analyst is whoever the header says, with no login; add real authentication before any non-demo use
+def act_on_case(case_id: int, body: CaseAction, x_analyst_id: int = Header(), conn=Depends(get_conn)):
+    try:
+        return cases.act(conn, case_id, x_analyst_id, body.action, body.note)
+    except cases.CaseNotFound as e:
+        raise HTTPException(404, str(e))
+    except cases.NotAllowed as e:
+        raise HTTPException(403, str(e))
+    except cases.CaseClosed as e:
+        raise HTTPException(409, str(e))
+    except cases.CaseError as e:
         raise HTTPException(422, str(e))
