@@ -36,10 +36,11 @@ def institution_id(conn):
 
 @pytest.fixture
 def accounts(conn, institution_id):
-    """Maria and Ben, each with ₱10,000."""
+    """Maria and Ben, each with ₱10,000 and a month-old account."""
     rows = conn.execute(
-        "INSERT INTO accounts (institution_id, holder_name, balance_centavos)"
-        " VALUES (%s, 'Maria', 1000000), (%s, 'Ben', 1000000) RETURNING id",
+        "INSERT INTO accounts (institution_id, holder_name, balance_centavos, created_at)"
+        " VALUES (%s, 'Maria', 1000000, now() - interval '30 days'),"
+        " (%s, 'Ben', 1000000, now() - interval '30 days') RETURNING id",
         (institution_id, institution_id),
     ).fetchall()
     return rows[0][0], rows[1][0]

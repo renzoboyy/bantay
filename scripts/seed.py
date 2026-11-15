@@ -1,0 +1,77 @@
+"""Reset the database and fill it with synthetic accounts and transfers.
+
+Run from the repo root:  python -m scripts.seed
+Everything here is invented. Institution and holder names do not refer to real banks or people.
+"""
+
+import os
+import random
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+
+from app import ledger
+from app.db import DEV_URL
+
+SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding="utf-8")
+INSTITUTIONS = [("Sampaguita Bank", "bank"), ("Narra Savings", "bank"), ("Alon Wallet", "ewallet"), ("Bituin Pay", "ewallet")]
+HOLDERS = [
+    "Maria S.", "Ben A.", "Carlo D.", "Liza M.", "Jun T.", "Ana P.", "Rico V.", "Tess G.",
+    "Noel B.", "Grace L.", "Dante C.", "Joy R.", "Mark E.", "Ella F.", "Vic N.", "Rosa Q.",
+    "Leo H.", "Mia K.", "Art J.", "Bea O.", "Sam U.", "Kim W.", "Ray Y.", "Dina Z.",
+]
+OPENING_CENTAVOS = 6_000_000  # every account starts with ₱60,000
+OPENING_TOTAL = OPENING_CENTAVOS * (len(HOLDERS) + 1)  # +1 for the new account in the fraud scenarios
+
+
+def main():
+    rng = random.Random(7)  # fixed seed: the same data every run, so demos and screenshots match
+    with psycopg.connect(os.environ.get("DATABASE_URL", DEV_URL), autocommit=True) as conn:
+        conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        conn.execute(SCHEMA)
+        institution_ids = [
+            conn.execute("INSERT INTO institutions (name, kind) VALUES (%s, %s) RETURNING id", row).fetchone()[0]
+            for row in INSTITUTIONS
+        ]
+
+        def open_account(name, age_days):
+            return conn.execute(
+                "INSERT INTO accounts (institution_id, holder_name, balance_centavos, created_at)"
+                " VALUES (%s, %s, %s, now() - make_interval(days => %s)) RETURNING id",
+                (rng.choice(institution_ids), name, OPENING_CENTAVOS, age_days),
+            ).fetchone()[0]
+
+        ids = {name: open_account(name, rng.randint(30, 900)) for name in HOLDERS}
+        everyone = list(ids.values())
+
+        # Ordinary traffic: small transfers spread over the last two weeks.
+        for _ in range(80):
+            sender, receiver = rng.sample(everyone, 2)
+            t = ledger.transfer(conn, uuid4(), sender, receiver, rng.randint(1, 30) * 10_000)
+            # Backdated straight away so ordinary traffic never looks like a burst to the fraud rules.
+            conn.execute(
+                "UPDATE transfers SET created_at = now() - make_interval(mins => %s) WHERE id = %s",
+                (rng.randint(30, 20_000), t["id"]),
+            )
+
+        def send(sender, receiver, pesos):
+            return ledger.transfer(conn, uuid4(), sender, receiver, pesos * 100)
+
+        # Scenario 1, velocity: Carlo's account is taken over and drained in quick small transfers.
+        for receiver in rng.sample(everyone[5:], 7):
+            send(ids["Carlo D."], receiver, 900)
+        # Scenario 2, near limit: Liza sends just under the ₱50,000 cap.
+        send(ids["Liza M."], ids["Noel B."], 48_500)
+        # Scenario 3, new account: opened minutes ago, already moving ₱15,000.
+        send(open_account("Paolo R.", 0), ids["Grace L."], 15_000)
+        # Scenario 4, rapid in-and-out: Jun receives ₱20,000 and passes ₱19,000 on at once (a mule account).
+        send(ids["Ana P."], ids["Jun T."], 20_000)
+        send(ids["Jun T."], ids["Rico V."], 19_000)
+
+        total, held = conn.execute("SELECT count(*), count(*) FILTER (WHERE status = 'held') FROM transfers").fetchone()
+        print(f"Seeded {len(ids) + 1} accounts and {total} transfers, {held} of them held for review.")
+
+
+if __name__ == "__main__":
+    main()

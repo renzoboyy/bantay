@@ -26,8 +26,16 @@ def health(conn=Depends(get_conn)):
 def list_accounts(conn=Depends(get_conn)):
     return conn.execute(
         "SELECT a.id, a.holder_name, a.balance_centavos, i.name AS institution"
-        " FROM accounts a JOIN institutions i ON i.id = a.institution_id ORDER BY a.id"
+        " FROM accounts a JOIN institutions i ON i.id = a.institution_id WHERE a.kind = 'customer' ORDER BY a.id"
     ).fetchall()
+
+
+@app.get("/transfers/{transfer_id}")
+def read_transfer(transfer_id: int, conn=Depends(get_conn)):
+    found = ledger.get_transfer(conn, transfer_id)
+    if found is None:
+        raise HTTPException(404, "Transfer not found.")
+    return found
 
 
 @app.post("/transfers", status_code=201)
