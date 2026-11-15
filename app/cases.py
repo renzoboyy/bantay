@@ -48,6 +48,8 @@ def find(conn, status=None, case_id=None):
          WHERE (%(status)s::text IS NULL OR c.status = %(status)s)
            AND (%(case_id)s::bigint IS NULL OR c.id = %(case_id)s)
          ORDER BY c.created_at DESC, c.id DESC
+         -- shortcut: newest 200 only, add paging when the queue outgrows one screen
+         LIMIT 200
         """,
         {"status": status, "case_id": case_id},
     ).fetchall()

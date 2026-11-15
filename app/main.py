@@ -1,11 +1,10 @@
+import os
+from typing import Annotated, Literal
 from uuid import UUID
 
-import os
-from typing import Literal
-
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Path
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import cases, ledger, summary
 from app.db import get_conn
@@ -20,6 +19,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Ids in the URL must fit a Postgres BIGINT; anything else is a 422 here instead of a database error.
+Id = Annotated[int, Path(ge=1, le=2**63 - 1)]
+
 
 class TransferRequest(BaseModel):
     idempotency_key: UUID
@@ -30,7 +32,7 @@ class TransferRequest(BaseModel):
 
 class CaseAction(BaseModel):
     action: Literal["hold", "escalate", "release", "reject"]
-    note: str
+    note: str = Field(max_length=2000)
 
 
 @app.get("/health")
@@ -48,7 +50,7 @@ def list_accounts(conn=Depends(get_conn)):
 
 
 @app.get("/transfers/{transfer_id}")
-def read_transfer(transfer_id: int, conn=Depends(get_conn)):
+def read_transfer(transfer_id: Id, conn=Depends(get_conn)):
     found = ledger.get_transfer(conn, transfer_id)
     if found is None:
         raise HTTPException(404, "Transfer not found.")
@@ -78,7 +80,7 @@ def list_cases(status: Literal["open", "escalated", "released", "rejected"] | No
 
 
 @app.get("/cases/{case_id}")
-def read_case(case_id: int, conn=Depends(get_conn)):
+def read_case(case_id: Id, conn=Depends(get_conn)):
     try:
         return cases.detail(conn, case_id)
     except cases.CaseNotFound as e:
@@ -87,7 +89,7 @@ def read_case(case_id: int, conn=Depends(get_conn)):
 
 @app.get("/cases/{case_id}/summary")
 # shortcut: drafted again on every view, store it per case event if model cost or latency starts to matter
-def read_case_summary(case_id: int, conn=Depends(get_conn)):
+def read_case_summary(case_id: Id, conn=Depends(get_conn)):
     try:
         return summary.summarize(cases.detail(conn, case_id))
     except cases.CaseNotFound as e:
@@ -96,7 +98,7 @@ def read_case_summary(case_id: int, conn=Depends(get_conn)):
 
 @app.post("/cases/{case_id}/actions")
 # shortcut: the analyst is whoever the header says, with no login; add real authentication before any non-demo use
-def act_on_case(case_id: int, body: CaseAction, x_analyst_id: int = Header(), conn=Depends(get_conn)):
+def act_on_case(case_id: Id, body: CaseAction, x_analyst_id: int = Header(), conn=Depends(get_conn)):
     try:
         return cases.act(conn, case_id, x_analyst_id, body.action, body.note)
     except cases.CaseNotFound as e:
