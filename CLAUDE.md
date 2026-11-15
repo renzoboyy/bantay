@@ -1,12 +1,12 @@
 # Bantay: rules for AI agents
 
-Bantay is a simulated instant-transfer ledger with fraud monitoring. Read `SPEC.md` (requirements R1–R8) and `GLOSSARY.md` before changing code.
+Bantay is a simulated instant-transfer ledger with fraud monitoring. Read `SPEC.md` (requirements R1–R8), `docs/BUILD_PLAN.md` and `GLOSSARY.md` before changing code.
 
 ## Workflow
-- Every change goes on a branch and a pull request. Never commit to `main` or merge PRs; the owner reviews and merges.
-- Explain the plan (what, why, alternatives rejected) before writing code for a non-trivial change.
+- Every change goes on a branch and a pull request. Never commit to `main`. Merge a pull request yourself once its `test` check is green.
+- Put the plan (what, why, alternatives rejected) in the pull request description.
 - One commit per concept. Keep PRs small.
-- Every PR states its test results. CI must pass before review.
+- Every PR states its test results. CI must pass before merging.
 
 ## Code rules
 - Money is always whole centavos in `BIGINT` (₱1.00 = 100). Never floats or decimals.
