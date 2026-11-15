@@ -2,7 +2,7 @@
 
 from psycopg.rows import dict_row
 
-from app import fraud
+from app import cases, fraud
 
 LIMIT_CENTAVOS = 5_000_000  # ₱50,000 per transfer
 
@@ -102,6 +102,23 @@ def transfer(conn, idempotency_key, from_id, to_id, amount):
                 "INSERT INTO fraud_flags (transfer_id, rule, reason) VALUES (%s, %s, %s)",
                 [(claimed["id"], rule, reason) for rule, reason in flags],
             )
+            cases.open_case(cur, claimed["id"])
             to_id = suspense_id(cur)
         _post(cur, claimed["id"], from_id, to_id, amount)
         return get_transfer(cur, claimed["id"])
+
+
+def settle(cur, transfer_id, deliver):
+    """Finish a held transfer: deliver the money to the receiver, or return it to the sender.
+
+    Runs inside the caller's transaction (the case action), so the decision and the money move together.
+    """
+    held = cur.execute("SELECT * FROM transfers WHERE id = %s AND status = 'held'", (transfer_id,)).fetchone()
+    if held is None:
+        raise TransferError("This transfer is not on hold.")
+    to_id = held["to_account_id"] if deliver else held["from_account_id"]
+    # Same lock order as transfer(): the customer row first, the suspense row after.
+    cur.execute("SELECT 1 FROM accounts WHERE id = %s FOR UPDATE", (to_id,))
+    # A second balanced pair under the same transfer: suspense -> destination. All four entries still sum to zero.
+    _post(cur, transfer_id, suspense_id(cur), to_id, held["amount_centavos"])
+    cur.execute("UPDATE transfers SET status = %s WHERE id = %s", ("completed" if deliver else "rejected", transfer_id))

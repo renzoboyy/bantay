@@ -48,3 +48,23 @@ def accounts(conn, institution_id):
 
 def balance(conn, account_id):
     return conn.execute("SELECT balance_centavos FROM accounts WHERE id = %s", (account_id,)).fetchone()[0]
+
+
+@pytest.fixture
+def analysts(conn):
+    """An analyst and a senior."""
+    rows = conn.execute("INSERT INTO analysts (name, role) VALUES ('Andrea', 'analyst'), ('Sofia', 'senior') RETURNING id").fetchall()
+    return rows[0][0], rows[1][0]
+
+
+@pytest.fixture
+def held_case(conn, accounts):
+    """Maria tries to send Ben ₱48,000; it is held. Returns the case id."""
+    from uuid import uuid4
+
+    from app import ledger
+
+    maria, ben = accounts
+    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    t = ledger.transfer(conn, uuid4(), maria, ben, 4800000)
+    return conn.execute("SELECT id FROM cases WHERE transfer_id = %s", (t["id"],)).fetchone()[0]

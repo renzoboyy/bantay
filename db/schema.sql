@@ -64,6 +64,36 @@ CREATE INDEX ON fraud_flags (transfer_id);
 CREATE INDEX ON transfers (from_account_id, created_at);
 CREATE INDEX ON transfers (to_account_id, created_at);
 
+-- People who review held transfers. A senior can do everything an analyst can, plus decide escalated cases.
+CREATE TABLE analysts (
+    id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL CHECK (role IN ('analyst', 'senior'))
+);
+
+-- One case per held transfer. released: money delivered. rejected: money returned to the sender.
+CREATE TABLE cases (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    transfer_id BIGINT NOT NULL UNIQUE REFERENCES transfers(id),
+    status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'escalated', 'released', 'rejected')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ON cases (status);
+
+-- The audit log: every action on a case, who took it and why. analyst_id is NULL for the system.
+CREATE TABLE case_events (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    case_id    BIGINT NOT NULL REFERENCES cases(id),
+    analyst_id BIGINT REFERENCES analysts(id),
+    action     TEXT NOT NULL CHECK (action IN ('open', 'hold', 'escalate', 'release', 'reject')),
+    note       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ON case_events (case_id);
+
 -- History is never edited or deleted, even by a bug or a careless query. Corrections are new rows.
 CREATE FUNCTION forbid_change() RETURNS trigger AS $$
 BEGIN
@@ -72,6 +102,8 @@ END
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER ledger_entries_append_only BEFORE UPDATE OR DELETE ON ledger_entries
+    FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER case_events_append_only BEFORE UPDATE OR DELETE ON case_events
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
 INSERT INTO institutions (name, kind) VALUES ('Bantay', 'system');
