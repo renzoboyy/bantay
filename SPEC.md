@@ -51,7 +51,8 @@ Each item is cut because it's either impossible without a real bank partner or a
 - CI runs the tests on every push
 - Deployed with a live link, and a stranger can run it locally from the README
 
-## Open questions
+## Answered questions
 
-- Should Bantay store each account's balance, or calculate it by adding up its ledger entries? Decided in the ledger tables plan.
-- Do analysts need different permission levels (for example, only seniors can release escalated cases)? Decide in Phase 2.
+- Stored balance or calculated? Stored on the account row so it can be locked, and a test checks it always equals the sum of the account's entries.
+- Analyst permission levels? Yes, two: any analyst can act on an open case, only a senior can release or reject an escalated one.
+- What happens to the money while a transfer is held? It sits in a suspense account until an analyst releases or rejects it. See `docs/BUILD_PLAN.md`.
