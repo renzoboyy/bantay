@@ -44,11 +44,17 @@ def main():
         ]
 
         def open_account(name, age_days):
-            return conn.execute(
-                "INSERT INTO accounts (institution_id, holder_name, balance_centavos, created_at)"
-                " VALUES (%s, %s, %s, now() - make_interval(days => %s)) RETURNING id",
-                (rng.choice(institution_ids), name, OPENING_CENTAVOS, age_days),
+            account_id = conn.execute(
+                "INSERT INTO accounts (institution_id, holder_name, created_at)"
+                " VALUES (%s, %s, now() - make_interval(days => %s)) RETURNING id",
+                (rng.choice(institution_ids), name, age_days),
             ).fetchone()[0]
+            # Opening balance comes through the ledger, dated when the account opened.
+            conn.execute(
+                "UPDATE transfers SET created_at = (SELECT created_at FROM accounts WHERE id = %s) WHERE id = ANY(%s)",
+                (account_id, ledger.fund(conn, account_id, OPENING_CENTAVOS)),
+            )
+            return account_id
 
         ids = {name: open_account(name, rng.randint(30, 900)) for name in HOLDERS}
         everyone = list(ids.values())
