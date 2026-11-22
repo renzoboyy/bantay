@@ -1,8 +1,8 @@
-# Build plan (Phases 1–3)
+# Build plan
 
-How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R8) are in `SPEC.md`. R7 (supervisor dashboard) and R8 (ML score) are Phase 4 and not part of this plan.
+How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R8) are in `SPEC.md`. Phases 1–3 are done; Phase 4 and the fixes from the 2026-11-22 review are at the end.
 
-## Steps
+## Phases 1–3 steps
 
 | # | Step | Covers | Done when |
 | --- | --- | --- | --- |
@@ -20,11 +20,11 @@ How Bantay gets from a schema to a working, documented system. Each step is one 
 
 **Locking order.** A transfer first locks the account rows it touches with `SELECT ... FOR UPDATE` in ascending id order. Two transfers going opposite ways between the same pair then wait for each other instead of deadlocking. The lock comes before the transfer row is inserted: the insert's foreign keys take a weaker lock on the same account rows, and two transfers upgrading from it at the same time deadlock (found by the concurrency test).
 
-**Idempotency lives in the database.** After locking, the transfer row is inserted with `ON CONFLICT (idempotency_key) DO NOTHING`. If nothing was inserted, the key was already used and the original transfer is returned. The same key with different details is refused (409). A transfer that fails rolls back its key too, so a retry can succeed later.
+**Idempotency lives in the database.** After locking, the transfer row is inserted with `ON CONFLICT (idempotency_key) DO NOTHING`. If nothing was inserted, the key was already used and the original transfer is returned. The same key with different details is refused (409). A transfer that fails rolls back its key too, so a retry can succeed later. (Changed in Phase 4 step 3: a refusal for insufficient funds is saved with its key.)
 
 **Fraud rules run inside the transfer transaction.** They read the sender's recent history while the sender row is locked, so two simultaneous transfers cannot both slip under a velocity rule. Any rule that fires holds the transfer. Four rules: velocity, amount near the limit, new-account burst, rapid in-and-out.
 
-**Analyst roles.** Two roles: `analyst` and `senior`. Either can release, reject, escalate or add a note on an open case. Once a case is escalated, only a senior can release or reject it. Analysts are identified by an `X-Analyst-Id` header; there are no passwords because logins are out of scope for a synthetic demo.
+**Analyst roles.** Two roles: `analyst` and `senior`. Either can release, reject, escalate or add a note on an open case. Once a case is escalated, only a senior can release or reject it. Analysts are identified by an `X-Analyst-Id` header; there are no passwords because logins are out of scope for a synthetic demo. (Replaced in Phase 4 step 7 by hashed demo tokens.)
 
 **History is append-only.** Ledger entries and case events cannot be updated or deleted; a database trigger refuses it.
 
@@ -33,3 +33,27 @@ How Bantay gets from a schema to a working, documented system. Each step is one 
 ## Deployment
 
 Local only for now (`docker compose up`). `docs/DEPLOY.md` describes a free hosting route for later.
+
+## Phase 4 and review fixes (decided 2026-11-22)
+
+Steps 2–7 must be merged by Jan 3. Steps 9–13 may run past it. Every new safeguard gets a test in `tests/test_safeguards.py` that fails without it.
+
+| # | Step | Covers | Done when |
+| --- | --- | --- | --- |
+| 1 | Record the decisions | Docs | `SPEC.md`, `DECISIONS.md` and this plan describe Phase 4 |
+| 2 | Funding account + `ledger.fund()` | R1 | Opening balances come from a system `funding` account in pieces of at most ₱50,000, skipping fraud checks; the seed backdates them; fraud facts ignore system senders; a test checks all entries sum to exactly zero and every balance equals the sum of its entries |
+| 3 | Saved refusals | R2, R5 | An insufficient-funds refusal is saved as `refused` with no entries; a retry with the same key gets the same refusal; refused attempts count toward velocity and the reason says so |
+| 4 | Rolling sum rule | R5 | Five transfers of ₱44,999 within 10 minutes: the 3rd is held; refused transfers don't count |
+| 5 | Second person on escalated cases | R6 | The analyst who escalated a case cannot release or reject it; open cases still need only one analyst |
+| 6 | Case aging | R6 | The queue lists oldest first with each case's age; nothing is decided automatically |
+| 7 | Analyst tokens | R6 | One demo token per analyst, stored hashed in `analysts`, sent as `Authorization: Bearer`; bad token gets 401; `X-Analyst-Id` is gone; web sign-in form keeps the token in sessionStorage; plain demo tokens listed in `.env.example` and the README |
+| 8 | Threat model (written by me) | Quality bar | `docs/THREAT_MODEL.md` lists attackers, what each can do, which safeguard and test stops them, and what is not defended |
+| 9 | Scenario generator + `bantay_train` | R8 | A generator sends labelled normal and fraud scenarios through the real `ledger.transfer` into a separate `bantay_train` database |
+| 10 | Feature SQL, training, model file | R8 | Six features come from the same SQL the API uses; an offline scikit-learn script (dev-only) trains logistic regression and writes a versioned coefficients JSON to the repo |
+| 11 | Shadow scores | R8 | Each transfer is scored after commit in its own transaction into an append-only `scores` table (score, top 3 factors, model version); a scoring failure never fails the transfer; the case page shows the factors |
+| 12 | Supervisor dashboard | R7 | Seniors see fan-in receivers, mule chains A→B→C, held amounts by institution pair, and a read-only watchlist of completed high-score transfers |
+| 13 | Model metrics in the README | R8 | Precision in the top 20 per day, recall, and frauds ranked high that no rule fired on, measured on held-out scenario variants; no accuracy figure |
+
+**Defense checkpoints.** A study pack after steps 2–7. A grilling on the threat model before step 8 merges. A mock defense after Phase 4.
+
+**ML score stays in shadow mode.** It ranks and explains but never holds a transfer; the rules make the decision. Serving is plain Python reading the coefficients file, so scikit-learn is never a runtime dependency.
