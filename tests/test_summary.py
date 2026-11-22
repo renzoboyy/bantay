@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import cases, summary
 from app.main import app
+from tests.conftest import ANDREA_TOKEN, bearer
 
 client = TestClient(app)
 
@@ -64,8 +65,8 @@ def test_any_model_failure_falls_back_to_the_template(conn, held_case, monkeypat
     assert summary.summarize(case)["source"] == "template"
 
 
-def test_api_summary(conn, held_case, monkeypatch):
+def test_api_summary(conn, analysts, held_case, monkeypatch):
     monkeypatch.delenv("BANTAY_LLM_SUMMARY", raising=False)
-    body = client.get(f"/cases/{held_case}/summary").json()
+    body = client.get(f"/cases/{held_case}/summary", headers=bearer(ANDREA_TOKEN)).json()
     assert body["source"] == "template" and "Maria" in body["text"]
-    assert client.get("/cases/999999/summary").status_code == 404
+    assert client.get("/cases/999999/summary", headers=bearer(ANDREA_TOKEN)).status_code == 404

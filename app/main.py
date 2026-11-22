@@ -1,3 +1,4 @@
+import hashlib
 import os
 from typing import Annotated, Literal
 from uuid import UUID
@@ -35,6 +36,21 @@ class CaseAction(BaseModel):
     note: str = Field(max_length=2000)
 
 
+def current_analyst(authorization: str | None = Header(default=None), conn=Depends(get_conn)):
+    """The signed-in analyst, from `Authorization: Bearer <token>`. Missing or unknown token: 401."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() == "bearer" and token:
+        found = conn.execute(
+            "SELECT id, name, role FROM analysts WHERE token_hash = %s", (hashlib.sha256(token.encode()).hexdigest(),)
+        ).fetchone()
+        if found:
+            return found
+    raise HTTPException(401, "Sign in with a valid analyst token.", headers={"WWW-Authenticate": "Bearer"})
+
+
+Analyst = Annotated[dict, Depends(current_analyst)]
+
+
 @app.get("/health")
 def health(conn=Depends(get_conn)):
     conn.execute("SELECT 1")
@@ -69,18 +85,23 @@ def create_transfer(req: TransferRequest, conn=Depends(get_conn)):
         raise HTTPException(422, str(e))
 
 
+@app.get("/me")
+def me(analyst: Analyst):
+    return analyst
+
+
 @app.get("/analysts")
-def list_analysts(conn=Depends(get_conn)):
+def list_analysts(_: Analyst, conn=Depends(get_conn)):
     return conn.execute("SELECT id, name, role FROM analysts ORDER BY id").fetchall()
 
 
 @app.get("/cases")
-def list_cases(status: Literal["open", "escalated", "released", "rejected"] | None = None, conn=Depends(get_conn)):
+def list_cases(_: Analyst, status: Literal["open", "escalated", "released", "rejected"] | None = None, conn=Depends(get_conn)):
     return cases.find(conn, status=status)
 
 
 @app.get("/cases/{case_id}")
-def read_case(case_id: Id, conn=Depends(get_conn)):
+def read_case(_: Analyst, case_id: Id, conn=Depends(get_conn)):
     try:
         return cases.detail(conn, case_id)
     except cases.CaseNotFound as e:
@@ -89,7 +110,7 @@ def read_case(case_id: Id, conn=Depends(get_conn)):
 
 @app.get("/cases/{case_id}/summary")
 # shortcut: drafted again on every view, store it per case event if model cost or latency starts to matter
-def read_case_summary(case_id: Id, conn=Depends(get_conn)):
+def read_case_summary(_: Analyst, case_id: Id, conn=Depends(get_conn)):
     try:
         return summary.summarize(cases.detail(conn, case_id))
     except cases.CaseNotFound as e:
@@ -97,10 +118,9 @@ def read_case_summary(case_id: Id, conn=Depends(get_conn)):
 
 
 @app.post("/cases/{case_id}/actions")
-# shortcut: the analyst is whoever the header says, with no login; add real authentication before any non-demo use
-def act_on_case(case_id: Id, body: CaseAction, x_analyst_id: int = Header(), conn=Depends(get_conn)):
+def act_on_case(analyst: Analyst, case_id: Id, body: CaseAction, conn=Depends(get_conn)):
     try:
-        return cases.act(conn, case_id, x_analyst_id, body.action, body.note)
+        return cases.act(conn, case_id, analyst["id"], body.action, body.note)
     except cases.CaseNotFound as e:
         raise HTTPException(404, str(e))
     except cases.NotAllowed as e:
