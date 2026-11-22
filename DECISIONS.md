@@ -22,3 +22,9 @@
 - Ledger entries and the audit log are append-only by database trigger, so even a careless query cannot rewrite history.
 - A language model is allowed in exactly one place: drafting a case summary for the analyst, off by default, with a template fallback. Rejected using one for scoring or decisions: not repeatable, not explainable enough, and it can be steered by text that fraudsters control.
 - Deployment stays local for now. Rejected Azure for the moment because it costs money; the deploy guide describes a free route instead.
+
+## 2026-11-22
+- Went through a four-round design review of Phases 1–3 and Phase 4. The goal is now explicit: a strong portfolio piece in cybersecurity and fraud detection, and something I can defend line by line. The live link moves to after Jan 3.
+- Closed the gaps the review found: refusals after the key is claimed are saved, so a retry can't probe for funds; a 10-minute rolling sum stops splitting ₱200,000 into ₱44,999 pieces; opening balances come through the ledger from a `funding` account so the whole ledger sums to zero; an escalated case needs a second person; analysts sign in with hashed demo tokens instead of a header. Rejected auto-releasing old cases (it rewards waiting out the analyst).
+- The ML score runs in shadow mode: it ranks transfers and explains its top factors but never holds anything, because rules stay the explainable decision. Logistic regression served in plain Python from a committed coefficients file. Rejected a bigger model and an accuracy figure (meaningless when fraud is rare); I'll report top-20 precision, recall, and frauds no rule caught.
+- The supervisor dashboard is for seniors only, with no new role. I'm writing the threat model myself.
