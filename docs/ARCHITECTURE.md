@@ -195,6 +195,24 @@ Each instance is `train` or `test` as a whole. The fraud scenarios use different
 
 Limit: the model learns this generator, not real fraud. The held-out shapes only show whether it generalizes beyond the exact numbers it was trained on, not whether it would catch fraud nobody here imagined.
 
+## Fraud score
+
+A logistic regression over six features gives every transfer a score between 0 and 1, plus the top three factors that pushed it up. It runs in shadow mode: the score is shown and ranked, but only the rules hold a transfer.
+
+| Feature | Why it is there |
+| --- | --- |
+| amount | bigger transfers do more damage |
+| sends in the last 10 minutes | a taken-over account is drained quickly (overlaps velocity) |
+| out/in ratio | a mule sends on most of what just arrived (overlaps rapid in-and-out) |
+| first payment to this receiver | most scams pay someone the victim has never paid before |
+| receiver's distinct senders in the last hour | many victims paying one mule (fan-in), which no sender-side rule can see |
+| cross-institution | stolen money is usually moved out of the victim's bank or wallet |
+
+- **One feature query for training and serving.** `app/score.py` computes the features with one SQL query, as of the moment of the transfer (only rows with a lower id count). `scripts/train.py` calls the same function, so training and serving cannot disagree.
+- **The model is a JSON file.** `scripts/train.py` uses scikit-learn, a dev-only dependency, and writes the coefficients and scaling to `app/model.json`. Serving is a few lines of arithmetic, and the deployed model can be reviewed in a diff.
+- **Factors are coefficient × how unusual the value is.** Only factors that raised the score are offered as reasons.
+- **Measured on fraud shapes training never saw.** The figures are kept in `app/model.json` under `metrics`. Accuracy is not reported: fraud is a few percent of rows, so "never fraud" would score above 90%.
+
 ## Known limits
 
 Marked in the code as `shortcut:` comments.

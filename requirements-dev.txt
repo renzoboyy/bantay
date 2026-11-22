@@ -1,0 +1,3 @@
+-r requirements.txt
+# Training only (scripts/train.py). The API serves the model from app/model.json without these.
+scikit-learn==1.9.1

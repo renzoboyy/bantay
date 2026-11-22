@@ -1,0 +1,46 @@
+{
+  "version": "v1-2026-11-22",
+  "features": [
+    "amount",
+    "sends_10m",
+    "out_in_ratio",
+    "new_payee",
+    "receiver_senders_1h",
+    "cross_institution"
+  ],
+  "mean": [
+    4.632207,
+    1.54533,
+    0.008118,
+    0.31044,
+    1.020604,
+    0.784341
+  ],
+  "scale": [
+    8.574752,
+    1.45373,
+    0.083315,
+    0.462674,
+    0.274089,
+    0.411279
+  ],
+  "coef": [
+    2.199564,
+    0.096861,
+    0.484001,
+    5.733309,
+    0.681509,
+    -0.163571
+  ],
+  "intercept": -7.776074,
+  "trained_rows": 728,
+  "metrics": {
+    "test_rows": 726,
+    "test_frauds": 55,
+    "precision_top_queue": 1.0,
+    "recall_at_0_5": 0.655,
+    "model_only_catches": 23,
+    "rules_precision": 0.365,
+    "rules_recall": 0.345
+  }
+}
