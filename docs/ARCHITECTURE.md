@@ -9,7 +9,7 @@ flowchart LR
     end
     subgraph API["API (FastAPI)"]
         L["ledger.py<br/>moves money"]
-        F["fraud.py<br/>four rules"]
+        F["fraud.py<br/>five rules"]
         C["cases.py<br/>analyst actions + audit log"]
         S["summary.py<br/>case summary"]
     end
@@ -119,6 +119,7 @@ Every action needs a note. The status change, the money movement and the audit e
 | Velocity | the sender already made 5 or more transfers in the last 10 minutes | an account taken over and drained in many quick transfers |
 | Near limit | the amount is ₱45,000 or more | moving the most money possible per transfer |
 | New account | the sender's account is under 24 hours old and the amount is ₱10,000 or more | accounts opened only to move stolen money |
+| Rolling sum | the sender's completed and held transfers in the last 10 minutes, this one included, reach ₱100,000 | splitting a large theft into pieces just under the near-limit threshold |
 | Rapid in-and-out | the sender received ₱5,000 or more in the last 10 minutes and sends 80% or more of it on | mule accounts passing money along |
 
 Any rule that fires holds the transfer. Thresholds are constants at the top of `app/fraud.py`. The rules are deliberately simple: an analyst, or an interviewer, can see exactly why a transfer was held.

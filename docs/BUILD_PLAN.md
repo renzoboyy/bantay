@@ -22,7 +22,7 @@ How Bantay gets from a schema to a working, documented system. Each step is one 
 
 **Idempotency lives in the database.** After locking, the transfer row is inserted with `ON CONFLICT (idempotency_key) DO NOTHING`. If nothing was inserted, the key was already used and the original transfer is returned. The same key with different details is refused (409). A transfer that fails rolls back its key too, so a retry can succeed later. (Changed in Phase 4 step 3: a refusal for insufficient funds is saved with its key.)
 
-**Fraud rules run inside the transfer transaction.** They read the sender's recent history while the sender row is locked, so two simultaneous transfers cannot both slip under a velocity rule. Any rule that fires holds the transfer. Four rules: velocity, amount near the limit, new-account burst, rapid in-and-out.
+**Fraud rules run inside the transfer transaction.** They read the sender's recent history while the sender row is locked, so two simultaneous transfers cannot both slip under a velocity rule. Any rule that fires holds the transfer. Five rules: velocity, amount near the limit, rolling sum, new-account burst, rapid in-and-out.
 
 **Analyst roles.** Two roles: `analyst` and `senior`. Either can release, reject, escalate or add a note on an open case. Once a case is escalated, only a senior can release or reject it. Analysts are identified by an `X-Analyst-Id` header; there are no passwords because logins are out of scope for a synthetic demo. (Replaced in Phase 4 step 7 by hashed demo tokens.)
 
