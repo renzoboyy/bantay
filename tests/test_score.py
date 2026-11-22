@@ -33,6 +33,13 @@ def test_features_of_a_transfer(conn, accounts, institution_id):
     assert named(score.features(conn, first["id"]))["receiver_senders_1h"] == 1.0
 
 
+def test_sending_more_than_arrived_is_not_a_pass_through(conn, accounts, institution_id):
+    maria, ben = accounts
+    ledger.transfer(conn, uuid4(), other_account(conn, institution_id, "Carlo"), maria, 100000)  # ₱1,000 arrives
+    t = ledger.transfer(conn, uuid4(), maria, ben, 500000)  # ₱5,000 leaves: mostly Maria's own money
+    assert named(score.features(conn, t["id"]))["out_in_ratio"] == 0.0
+
+
 def test_features_are_as_of_the_moment_of_the_transfer(conn, accounts, institution_id):
     """Training reads old transfers later; it must see exactly what serving saw at the time."""
     maria, ben = accounts
