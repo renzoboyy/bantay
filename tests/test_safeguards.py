@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import ledger
 from app.main import app
-from tests.conftest import TEST_URL, balance
+from tests.conftest import TEST_URL, balance, fund_to
 
 client = TestClient(app)
 
@@ -38,7 +38,7 @@ def test_same_key_pays_once_and_returns_original(conn, accounts):
     again = ledger.transfer(conn, key, maria, ben, 500000)
     assert again == first
     assert balance(conn, maria) == 500000
-    assert conn.execute("SELECT count(*) FROM ledger_entries").fetchone()[0] == 2
+    assert conn.execute("SELECT count(*) FROM ledger_entries WHERE transfer_id = %s", (first["id"],)).fetchone()[0] == 2
 
 
 def test_same_key_at_the_same_time_pays_once(conn, accounts):
@@ -64,7 +64,7 @@ def test_failed_transfer_does_not_use_up_the_key(conn, accounts):
     key = uuid4()
     with pytest.raises(ledger.InsufficientFunds):
         ledger.transfer(conn, key, maria, ben, 2000000)
-    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    fund_to(conn, maria, 5000000)
     assert ledger.transfer(conn, key, maria, ben, 2000000)["status"] == "completed"
 
 
@@ -80,7 +80,7 @@ def test_concurrent_transfers_cannot_overdraw(conn, accounts):
     assert all(isinstance(f, ledger.InsufficientFunds) for f in failures)
     assert balance(conn, maria) == 0
     # Some of the ten were held by the velocity rule, so Ben's share may be in suspense. None of it is lost.
-    assert conn.execute("SELECT sum(balance_centavos) FROM accounts").fetchone()[0] == 2000000
+    assert conn.execute("SELECT sum(balance_centavos) FROM accounts WHERE kind <> 'funding'").fetchone()[0] == 2000000
 
 
 def test_opposite_transfers_do_not_deadlock(conn, accounts):
@@ -92,7 +92,7 @@ def test_opposite_transfers_do_not_deadlock(conn, accounts):
             ledger.transfer(c, uuid4(), a, b, 100)
 
     assert in_threads(8, back_and_forth) == [None] * 8
-    assert conn.execute("SELECT sum(balance_centavos) FROM accounts").fetchone()[0] == 2000000
+    assert conn.execute("SELECT sum(balance_centavos) FROM accounts WHERE kind <> 'funding'").fetchone()[0] == 2000000
     assert conn.execute("SELECT sum(amount_centavos) FROM ledger_entries").fetchone()[0] == 0
 
 
@@ -110,7 +110,7 @@ def test_amount_outside_limit_is_rejected(conn, accounts, amount):
 
 def test_exactly_the_limit_is_accepted(conn, accounts):
     maria, ben = accounts
-    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    fund_to(conn, maria, 5000000)
     # Accepted, not refused. It is held for review because it is near the limit, which is a fraud rule, not R4.
     assert ledger.transfer(conn, uuid4(), maria, ben, 5000000)["status"] == "held"
 
