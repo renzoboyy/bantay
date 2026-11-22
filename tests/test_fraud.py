@@ -46,6 +46,18 @@ def test_velocity_holds_the_sixth_quick_transfer(conn, accounts):
     assert rules(ledger.transfer(conn, uuid4(), maria, ben, 1000)) == ["velocity"]
 
 
+def test_refused_attempts_count_toward_velocity(conn, accounts):
+    maria, ben = accounts
+    for _ in range(5):
+        try:
+            ledger.transfer(conn, uuid4(), maria, ben, 2000000)  # more than Maria has
+        except ledger.InsufficientFunds:
+            pass
+    t = ledger.transfer(conn, uuid4(), maria, ben, 1000)
+    assert rules(t) == ["velocity"]
+    assert "5 of them refused for lack of funds" in t["flags"][0]["reason"]
+
+
 def test_old_transfers_do_not_count_toward_velocity(conn, accounts):
     maria, ben = accounts
     for _ in range(5):
