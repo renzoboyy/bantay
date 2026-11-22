@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app import cases, ledger, score, summary
+from app import cases, dashboard, ledger, score, summary
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
@@ -96,6 +96,13 @@ def create_transfer(req: TransferRequest, conn=Depends(get_conn)):
 @app.get("/me")
 def me(analyst: Analyst):
     return analyst
+
+
+@app.get("/dashboard")
+def read_dashboard(analyst: Analyst, conn=Depends(get_conn)):
+    if analyst["role"] != "senior":
+        raise HTTPException(403, "Only a senior analyst can see the dashboard.")
+    return dashboard.panels(conn)
 
 
 @app.get("/analysts")
