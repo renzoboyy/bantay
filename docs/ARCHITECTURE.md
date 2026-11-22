@@ -26,7 +26,7 @@ flowchart LR
 
 Three rules shape the code:
 
-1. **Only `ledger.py` moves money.** Case actions call `ledger.settle()`; nothing else writes ledger entries or balances.
+1. **Only `ledger.py` moves money.** Case actions call `ledger.settle()` and the seed calls `ledger.fund()`; nothing else writes ledger entries or balances.
 2. **The database is the last line of defence.** `CHECK (balance_centavos >= 0)`, `UNIQUE (idempotency_key)`, the amount limit and the append-only triggers hold even if the Python code has a bug.
 3. **Plain SQL, no ORM.** Transactions, locks and constraints stay visible in the code.
 
@@ -139,7 +139,7 @@ erDiagram
 
     accounts {
         bigint balance_centavos "CHECK >= 0"
-        text kind "customer or suspense"
+        text kind "customer, suspense or funding"
     }
     transfers {
         uuid idempotency_key "UNIQUE"
@@ -181,13 +181,13 @@ Marked in the code as `shortcut:` comments.
 - **No real login.** The analyst is whoever the `X-Analyst-Id` header says. Fine for a synthetic demo, not for anything else.
 - **No connection pool.** One connection per request.
 - **Zero-sum is enforced by code and tests, not by the database.** `ledger.py` is the only writer; a constraint trigger would be the next step if that changed.
-- **Opening balances have no ledger entries.** The seed sets them directly, so the invariant tested is "balance = opening balance + sum of entries".
 - **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.
 - **Summaries are regenerated on every view.**
 
 ## Terms used here that are not in the glossary yet
 
 - **Suspense account:** an account owned by the operator where money waits while its final destination is undecided.
+- **Funding account:** the operator account all money enters Bantay through. Opening balances are transfers out of it, so its balance is negative: the total ever put in.
 - **Mule account:** an account, often belonging to a real person recruited by fraudsters, used to pass stolen money along.
 - **Velocity:** how many transactions an account makes in a short time.
 - **Audit log:** an append-only record of who did what, when and why.
