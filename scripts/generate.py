@@ -109,7 +109,8 @@ def generate(conn, scale=1.0, seed=7):
 
     def normal(split):
         def build(label):
-            n_regular, n_new = rng.randint(1, 4), rng.randint(0, 2)
+            # Real customers often pay someone new (a shop, a friend's friend), so new payees are common here too.
+            n_regular, n_new = rng.randint(1, 4), rng.randint(0, 3)
             rent = rng.random() < 0.12
             sender, mine = person(rng.randint(2, 5), (n_regular + n_new) * 5000 + (45_000 if rent else 0))
             for _ in range(n_regular):
@@ -135,10 +136,11 @@ def generate(conn, scale=1.0, seed=7):
         n, size = (3, 40_000) if split == "train" else (4, 30_000)
 
         def build(label):
-            sender, _ = person(rng.randint(2, 5), n * size)
-            shared = old_account()  # test variant: all pieces to one receiver; train: one receiver per piece
+            sender, mine = person(rng.randint(2, 5), n * size)
+            # Train: one new receiver per piece. Test: all pieces to a payee the sender has paid before, so the
+            # test asks whether the model catches splitting without leaning on "first payment to this receiver".
             for _ in range(n):
-                label(send(sender, shared if split == "test" else old_account(), size), True)
+                label(send(sender, mine[0] if split == "test" else old_account(), size), True)
 
         run("structuring", split, build)
 
@@ -152,8 +154,13 @@ def generate(conn, scale=1.0, seed=7):
             victim, _ = person(rng.randint(2, 5), amounts[0])
             # shortcut: each mule is pre-funded with what it will pass on, so a held hop (money parked in
             # suspense) cannot starve the rest of the chain; upgrade if the model needs mules with no float.
-            mules = [account(rng.randint(2, 60), funds=amounts[i + 1] if i + 1 < n else 0) for i in range(n)]
+            mules = [account(rng.randint(2, 60), funds=(amounts[i + 1] if i + 1 < n else 0) + 1000) for i in range(n)]
             hops = [victim] + mules
+            # Half the mule networks are established: each mule has paid the next one before, so their hops are
+            # not first payments and the model has to rely on the pass-through and timing instead.
+            if rng.random() < 0.5:
+                for a, b in zip(mules, mules[1:]):
+                    backdate([send(a, b, rng.randint(2, 9) * 100)["id"]], rng.randint(1_500, 40_000))
             for i in range(n):
                 label(send(hops[i], hops[i + 1], amounts[i]), True)
 

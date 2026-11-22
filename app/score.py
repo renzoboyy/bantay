@@ -46,9 +46,10 @@ SELECT t.amount_centavos,
 def features(conn, transfer_id):
     """The six features of one transfer, as numbers, in FEATURES order."""
     f = conn.cursor(row_factory=dict_row).execute(FEATURES_SQL, (transfer_id,)).fetchone()
-    received = f["received_10m"]
-    # How much of what just arrived is going straight out. Capped so one huge ratio cannot dominate the model.
-    ratio = min(f["amount_centavos"] / received, 2.0) if received else 0.0
+    received, amount = f["received_10m"], f["amount_centavos"]
+    # Pass-through: the share of what just arrived that is going straight out. Sending more than arrived is the
+    # sender's own money, not money passed along, so it scores 0 (the dashboard's mule-chain panel agrees).
+    ratio = amount / received if 0 < amount <= received else 0.0
     return [
         f["amount_centavos"] / 100_000,  # in thousands of pesos, a scale a person can read off a coefficient
         float(f["sends_10m"]),
@@ -64,7 +65,7 @@ def describe(name, value):
     return {
         "amount": f"Amount of ₱{value * 1000:,.0f}",
         "sends_10m": f"{value:.0f} other sends by the sender in the last 10 minutes",
-        "out_in_ratio": f"Sending on {value:.0%} of what arrived in the last 10 minutes",
+        "out_in_ratio": f"Passing on {value:.0%} of what arrived in the last 10 minutes",
         "new_payee": "First payment from this sender to this receiver",
         "receiver_senders_1h": f"Receiver has had {value:.0f} different senders in the last hour",
         "cross_institution": "Sender and receiver are at different institutions",

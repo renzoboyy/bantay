@@ -20,6 +20,7 @@ from app import score
 
 TRAIN_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay_train"
 QUEUE = 20  # what an analyst can review in a day: the cut the precision figure is measured at
+GENERATION = 2  # bump when the features or the training data change, so stored scores say which model made them
 
 
 def load(conn, split):
@@ -60,7 +61,7 @@ def main():
     # balanced: fraud is a few percent of rows, and without weighting "never fraud" is the cheapest answer.
     lr = LogisticRegression(class_weight="balanced", max_iter=1000).fit(scaler.transform(x), y)
     model = {
-        "version": f"v1-{date.today().isoformat()}",
+        "version": f"v{GENERATION}-{date.today().isoformat()}",
         "features": score.FEATURES,
         "mean": [round(v, 6) for v in scaler.mean_],
         "scale": [round(v, 6) for v in scaler.scale_],
