@@ -25,8 +25,10 @@ def check(cur, transfer_id, sender_id, amount):
               WHERE from_account_id = %(sender)s AND id <> %(transfer)s
                 AND created_at > now() - make_interval(mins => %(window)s)) AS sent,
             -- Only completed transfers count as received: held money never reached the sender.
+            -- Money from Bantay's own accounts (opening balances) is not a customer passing money along.
             (SELECT coalesce(sum(amount_centavos), 0)::bigint FROM transfers
               WHERE to_account_id = %(sender)s AND status = 'completed'
+                AND from_account_id IN (SELECT id FROM accounts WHERE kind = 'customer')
                 AND created_at > now() - make_interval(mins => %(window)s)) AS received,
             (SELECT created_at > now() - make_interval(hours => %(new_hours)s)
                FROM accounts WHERE id = %(sender)s) AS is_new
