@@ -7,7 +7,10 @@ differently. The model itself is a small JSON file of coefficients, so serving n
 
 import json
 import math
+from functools import cache
 from pathlib import Path
+
+from psycopg.types.json import Jsonb
 
 from psycopg.rows import dict_row
 
@@ -70,6 +73,23 @@ def describe(name, value):
 
 def load_model(path=MODEL_PATH):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+@cache
+def _served_model():
+    return load_model()
+
+
+def record(conn, transfer_id):
+    """Score a transfer with the served model and save it. Scoring the same transfer twice saves it once."""
+    model = _served_model()
+    value, factors = predict(model, features(conn, transfer_id))
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO scores (transfer_id, model_version, score, factors) VALUES (%s, %s, %s, %s)"
+            " ON CONFLICT (transfer_id, model_version) DO NOTHING",
+            (transfer_id, model["version"], value, Jsonb(factors)),
+        )
 
 
 def predict(model, x):

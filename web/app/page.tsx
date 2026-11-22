@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { age, api, Case, CaseStatus, peso, RULE_LABELS, when } from "@/lib/api";
+import { age, api, Case, CaseStatus, peso, RULE_LABELS, scorePct, when } from "@/lib/api";
 
 const TABS: { status: CaseStatus; label: string }[] = [
   { status: "open", label: "Open" },
@@ -22,7 +22,10 @@ export default function CaseQueue() {
     api<Case[]>(`/cases?status=${status}`).then(setCases).catch((e) => setError(e.message));
   }, [status]);
 
+  const [byScore, setByScore] = useState(false);
   const unresolved = status === "open" || status === "escalated";
+  // Oldest first by default (from the API). The score can reorder the queue but never decides a case.
+  const shown = byScore && cases ? [...cases].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : cases;
 
   return (
     <>
@@ -43,7 +46,12 @@ export default function CaseQueue() {
         </p>
       )}
       {cases?.length === 0 && <p className="empty">No {status} cases.</p>}
-      {cases && cases.length > 0 && (
+      {shown && shown.length > 0 && (
+        <label className="hint toggle">
+          <input type="checkbox" checked={byScore} onChange={(e) => setByScore(e.target.checked)} /> Highest fraud score first
+        </label>
+      )}
+      {shown && shown.length > 0 && (
         <div className="table-wrap">
           <table>
             <thead>
@@ -53,12 +61,13 @@ export default function CaseQueue() {
                 <th>To</th>
                 <th className="num">Amount</th>
                 <th>Why it was held</th>
+                <th className="num">Score</th>
                 <th>Opened</th>
                 {unresolved && <th>Held</th>}
               </tr>
             </thead>
             <tbody>
-              {cases.map((c) => (
+              {shown.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <Link href={`/cases/${c.id}`}>#{c.id}</Link>
@@ -79,6 +88,7 @@ export default function CaseQueue() {
                       </span>
                     ))}
                   </td>
+                  <td className="num">{scorePct(c.score)}</td>
                   <td>{when(c.created_at)}</td>
                   {unresolved && <td>{age(c.created_at)}</td>}
                 </tr>

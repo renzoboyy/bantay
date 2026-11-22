@@ -142,6 +142,7 @@ erDiagram
     transfers ||--o{ fraud_flags : "flagged by"
     transfers ||--o| cases : "opens (if held)"
     cases ||--|{ case_events : "audit log"
+    transfers ||--o{ scores : "scored by (one per model version)"
     analysts ||--o{ case_events : acts
 
     accounts {
@@ -210,6 +211,7 @@ A logistic regression over six features gives every transfer a score between 0 a
 
 - **One feature query for training and serving.** `app/score.py` computes the features with one SQL query, as of the moment of the transfer (only rows with a lower id count). `scripts/train.py` calls the same function, so training and serving cannot disagree.
 - **The model is a JSON file.** `scripts/train.py` uses scikit-learn, a dev-only dependency, and writes the coefficients and scaling to `app/model.json`. Serving is a few lines of arithmetic, and the deployed model can be reviewed in a diff.
+- **Scored after the transfer commits, in its own transaction.** The result goes into an append-only `scores` table: transfer, score, top three factors, model version. If scoring fails, the transfer has still gone through; the failure is logged and the score is simply missing. A new model adds rows and never rewrites what an older one said.
 - **Factors are coefficient × how unusual the value is.** Only factors that raised the score are offered as reasons.
 - **Measured on fraud shapes training never saw.** The figures are kept in `app/model.json` under `metrics`. Accuracy is not reported: fraud is a few percent of rows, so "never fraud" would score above 90%.
 

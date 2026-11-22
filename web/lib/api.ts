@@ -20,8 +20,15 @@ export type Case = {
   receiver: string;
   receiver_institution: string;
   flags: Flag[];
+  // Shadow-mode fraud score: shown and ranked, never used to hold. null if scoring failed or predates the model.
+  score: number | null;
+  factors: Factor[] | null;
+  model_version: string | null;
   events?: CaseEvent[];
 };
+export type Factor = { feature: string; text: string; push: number };
+
+export const scorePct = (score: number | null) => (score === null ? "—" : `${Math.round(score * 100)}%`);
 
 const TOKEN_KEY = "bantay.token";
 export const SIGNED_OUT = "bantay:signed-out";

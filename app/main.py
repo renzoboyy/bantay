@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 from typing import Annotated, Literal
 from uuid import UUID
@@ -7,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app import cases, ledger, summary
+from app import cases, ledger, score, summary
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
@@ -76,13 +77,20 @@ def read_transfer(transfer_id: Id, conn=Depends(get_conn)):
 @app.post("/transfers", status_code=201)
 def create_transfer(req: TransferRequest, conn=Depends(get_conn)):
     try:
-        return ledger.transfer(conn, req.idempotency_key, req.from_account_id, req.to_account_id, req.amount_centavos)
+        t = ledger.transfer(conn, req.idempotency_key, req.from_account_id, req.to_account_id, req.amount_centavos)
     except ledger.AccountNotFound as e:
         raise HTTPException(404, str(e))
     except ledger.IdempotencyConflict as e:
         raise HTTPException(409, str(e))
     except ledger.TransferError as e:
         raise HTTPException(422, str(e))
+    # Scored after the transfer has committed, in its own transaction: the score is shadow mode, so a broken
+    # model or a slow feature query must never fail, slow down or undo a payment.
+    try:
+        score.record(conn, t["id"])
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("Scoring transfer %s failed.", t["id"], exc_info=True)
+    return t
 
 
 @app.get("/me")
