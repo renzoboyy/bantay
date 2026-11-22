@@ -67,6 +67,16 @@ export function when(iso: string): string {
   return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** How long a case has waited, e.g. "3d 4h", "2h 5m" or "<1m". */
+export function age(iso: string, now: number = Date.now()): string {
+  const mins = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${mins % 60}m`;
+  return mins > 0 ? `${mins}m` : "<1m";
+}
+
 export const RULE_LABELS: Record<string, string> = {
   velocity: "Velocity",
   near_limit: "Near limit",

@@ -40,13 +40,14 @@ def institution_id(conn):
 
 @pytest.fixture
 def accounts(conn, institution_id):
-    """Maria and Ben, each with ₱10,000 and a month-old account."""
+    """Maria and Ben, each funded with ₱10,000, with month-old accounts."""
     rows = conn.execute(
-        "INSERT INTO accounts (institution_id, holder_name, balance_centavos, created_at)"
-        " VALUES (%s, 'Maria', 1000000, now() - interval '30 days'),"
-        " (%s, 'Ben', 1000000, now() - interval '30 days') RETURNING id",
+        "INSERT INTO accounts (institution_id, holder_name, created_at)"
+        " VALUES (%s, 'Maria', now() - interval '30 days'), (%s, 'Ben', now() - interval '30 days') RETURNING id",
         (institution_id, institution_id),
     ).fetchall()
+    for (account_id,) in rows:
+        fund_to(conn, account_id, 1000000)
     return rows[0][0], rows[1][0]
 
 
@@ -60,6 +61,13 @@ SOFIA_TOKEN = "test-sofia-token-0000000"
 
 def bearer(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+def fund_to(conn, account_id, target):
+    """Top an account up to `target` centavos through the ledger, so balances always equal their entries."""
+    from app import ledger
+
+    ledger.fund(conn, account_id, target - balance(conn, account_id))
 
 
 @pytest.fixture
@@ -81,6 +89,6 @@ def held_case(conn, accounts):
     from app import ledger
 
     maria, ben = accounts
-    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    fund_to(conn, maria, 5000000)
     t = ledger.transfer(conn, uuid4(), maria, ben, 4800000)
     return conn.execute("SELECT id FROM cases WHERE transfer_id = %s", (t["id"],)).fetchone()[0]

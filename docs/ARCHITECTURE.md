@@ -26,7 +26,7 @@ flowchart LR
 
 Three rules shape the code:
 
-1. **Only `ledger.py` moves money.** Case actions call `ledger.settle()`; nothing else writes ledger entries or balances.
+1. **Only `ledger.py` moves money.** Case actions call `ledger.settle()` and the seed calls `ledger.fund()`; nothing else writes ledger entries or balances.
 2. **The database is the last line of defence.** `CHECK (balance_centavos >= 0)`, `UNIQUE (idempotency_key)`, the amount limit and the append-only triggers hold even if the Python code has a bug.
 3. **Plain SQL, no ORM.** Transactions, locks and constraints stay visible in the code.
 
@@ -50,7 +50,7 @@ sequenceDiagram
         DB-->>API: nothing inserted
         API-->>App: the original transfer (no money moves)
     else new key
-        API->>API: balance enough? (else roll back, nothing saved)
+        API->>API: balance enough? (else save it as refused, no entries)
         API->>DB: fraud facts: recent sends, recent receipts, account age
         alt no rule fires
             API->>DB: entries: Maria −5,000 · Ben +5,000
@@ -70,7 +70,7 @@ sequenceDiagram
 | Lock both rows first | Without the lock, two transfers read the same balance and both spend it. It comes before the insert because the insert's foreign keys take a weaker lock on the same rows, and two transfers upgrading from that at once deadlock. The concurrency test found this. |
 | Lowest id first | Maria→Ben and Ben→Maria at the same moment would otherwise each hold one row and wait for the other forever. A fixed order means one simply waits. |
 | Claim the key with `ON CONFLICT DO NOTHING` | The database decides whether a key is new, atomically. A retry gets the original back and no money moves. The same key with different details is refused. |
-| Balance check after the lock | The balance read under the lock cannot change before the transfer commits. |
+| Balance check after the lock | The balance read under the lock cannot change before the transfer commits. A refusal is saved under its key, so a delayed retry after a top-up gets the same refusal instead of sending money the user thought was never sent. |
 | Fraud rules inside the transaction | They read the sender's history while the sender is locked, so two fast transfers are judged one after the other and cannot both slip under the velocity rule. |
 | Two entries, one statement | Every posting is a balanced pair, so a transfer's entries always sum to zero. |
 
@@ -97,8 +97,8 @@ stateDiagram-v2
     open --> released: release
     open --> rejected: reject
     escalated --> escalated: hold (note only)
-    escalated --> released: release (senior only)
-    escalated --> rejected: reject (senior only)
+    escalated --> released: release (a different senior)
+    escalated --> rejected: reject (a different senior)
     released --> [*]
     rejected --> [*]
 ```
@@ -107,7 +107,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | hold | any analyst | none; logs "looked at it, keep holding" |
 | escalate | any analyst | none; hands the decision to a senior |
-| release | any analyst on an open case; senior only once escalated | suspense → receiver |
+| release | any analyst on an open case; once escalated, a senior other than the one who escalated it | suspense → receiver |
 | reject | same as release | suspense → sender |
 
 ### Who is acting
@@ -145,12 +145,12 @@ erDiagram
 
     accounts {
         bigint balance_centavos "CHECK >= 0"
-        text kind "customer or suspense"
+        text kind "customer, suspense or funding"
     }
     transfers {
         uuid idempotency_key "UNIQUE"
         bigint amount_centavos "CHECK 1 to 5,000,000"
-        text status "completed, held or rejected"
+        text status "completed, held, rejected or refused"
     }
     ledger_entries {
         bigint amount_centavos "append-only"
@@ -188,13 +188,14 @@ Marked in the code as `shortcut:` comments.
 - **Demo tokens are fixed and public.** The three analyst tokens are in the README and `.env.example` on purpose, because the data is synthetic. There is no expiry, rotation, rate limiting or per-user sign-up; real use would need all of them, and an identity provider.
 - **No connection pool.** One connection per request.
 - **Zero-sum is enforced by code and tests, not by the database.** `ledger.py` is the only writer; a constraint trigger would be the next step if that changed.
-- **Opening balances have no ledger entries.** The seed sets them directly, so the invariant tested is "balance = opening balance + sum of entries".
 - **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.
+- **Cases have no deadline.** The queue lists unresolved cases oldest first and shows how long each has waited; nothing is released or rejected automatically.
 - **Summaries are regenerated on every view.**
 
 ## Terms used here that are not in the glossary yet
 
 - **Suspense account:** an account owned by the operator where money waits while its final destination is undecided.
+- **Funding account:** the operator account all money enters Bantay through. Opening balances are transfers out of it, so its balance is negative: the total ever put in.
 - **Mule account:** an account, often belonging to a real person recruited by fraudsters, used to pass stolen money along.
 - **Velocity:** how many transactions an account makes in a short time.
 - **Audit log:** an append-only record of who did what, when and why.

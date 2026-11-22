@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import ledger
 from app.main import app
-from tests.conftest import ANDREA_TOKEN, TEST_URL, balance, bearer
+from tests.conftest import ANDREA_TOKEN, TEST_URL, balance, bearer, fund_to
 
 client = TestClient(app)
 
@@ -38,7 +38,7 @@ def test_same_key_pays_once_and_returns_original(conn, accounts):
     again = ledger.transfer(conn, key, maria, ben, 500000)
     assert again == first
     assert balance(conn, maria) == 500000
-    assert conn.execute("SELECT count(*) FROM ledger_entries").fetchone()[0] == 2
+    assert conn.execute("SELECT count(*) FROM ledger_entries WHERE transfer_id = %s", (first["id"],)).fetchone()[0] == 2
 
 
 def test_same_key_at_the_same_time_pays_once(conn, accounts):
@@ -59,13 +59,20 @@ def test_same_key_with_different_details_is_refused(conn, accounts):
     assert client.post("/transfers", json=body).status_code == 409
 
 
-def test_failed_transfer_does_not_use_up_the_key(conn, accounts):
+def test_refused_send_stays_refused_on_retry(conn, accounts):
     maria, ben = accounts
     key = uuid4()
     with pytest.raises(ledger.InsufficientFunds):
         ledger.transfer(conn, key, maria, ben, 2000000)
-    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
-    assert ledger.transfer(conn, key, maria, ben, 2000000)["status"] == "completed"
+    # The user tops up. A delayed automatic retry of the failed send must not go through now.
+    fund_to(conn, maria, 5000000)
+    with pytest.raises(ledger.InsufficientFunds):
+        ledger.transfer(conn, key, maria, ben, 2000000)
+    body = {"idempotency_key": str(key), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 2000000}
+    assert client.post("/transfers", json=body).status_code == 422
+    assert balance(conn, maria) == 5000000
+    # A new send has a new key and goes through.
+    assert ledger.transfer(conn, uuid4(), maria, ben, 2000000)["status"] == "completed"
 
 
 # --- Row locking (R3) ---
@@ -80,7 +87,7 @@ def test_concurrent_transfers_cannot_overdraw(conn, accounts):
     assert all(isinstance(f, ledger.InsufficientFunds) for f in failures)
     assert balance(conn, maria) == 0
     # Some of the ten were held by the velocity rule, so Ben's share may be in suspense. None of it is lost.
-    assert conn.execute("SELECT sum(balance_centavos) FROM accounts").fetchone()[0] == 2000000
+    assert conn.execute("SELECT sum(balance_centavos) FROM accounts WHERE kind <> 'funding'").fetchone()[0] == 2000000
 
 
 def test_opposite_transfers_do_not_deadlock(conn, accounts):
@@ -92,7 +99,7 @@ def test_opposite_transfers_do_not_deadlock(conn, accounts):
             ledger.transfer(c, uuid4(), a, b, 100)
 
     assert in_threads(8, back_and_forth) == [None] * 8
-    assert conn.execute("SELECT sum(balance_centavos) FROM accounts").fetchone()[0] == 2000000
+    assert conn.execute("SELECT sum(balance_centavos) FROM accounts WHERE kind <> 'funding'").fetchone()[0] == 2000000
     assert conn.execute("SELECT sum(amount_centavos) FROM ledger_entries").fetchone()[0] == 0
 
 
@@ -110,7 +117,7 @@ def test_amount_outside_limit_is_rejected(conn, accounts, amount):
 
 def test_exactly_the_limit_is_accepted(conn, accounts):
     maria, ben = accounts
-    conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+    fund_to(conn, maria, 5000000)
     # Accepted, not refused. It is held for review because it is near the limit, which is a fraud rule, not R4.
     assert ledger.transfer(conn, uuid4(), maria, ben, 5000000)["status"] == "held"
 
@@ -119,6 +126,21 @@ def test_sending_to_yourself_is_rejected(conn, accounts):
     maria, _ = accounts
     with pytest.raises(ledger.InvalidTransfer):
         ledger.transfer(conn, uuid4(), maria, maria, 100)
+
+
+# --- Second person on escalated cases (R6) ---
+
+
+def test_escalating_analyst_cannot_decide_their_own_escalation(conn, accounts, analysts, held_case):
+    from app import cases
+
+    _, sofia = analysts
+    other = conn.execute("INSERT INTO analysts (name, role, token_hash) VALUES ('Luis', 'senior', 'luis-hash') RETURNING id").fetchone()[0]
+    cases.act(conn, held_case, sofia, "escalate", "Needs a second pair of eyes.")
+    for action in ("release", "reject"):
+        with pytest.raises(cases.NotAllowed):
+            cases.act(conn, held_case, sofia, action, "Deciding my own escalation.")
+    assert cases.act(conn, held_case, other, "release", "Checked with the sender.")["status"] == "released"
 
 
 PROTECTED = ["/me", "/analysts", "/cases", "/cases/1", "/cases/1/summary"]

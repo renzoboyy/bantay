@@ -137,3 +137,24 @@ def test_api_case_queue(conn, analysts, held_case):
     assert released.status_code == 200
     assert [e["action"] for e in released.json()["events"]] == ["open", "escalate", "release"]
     assert client.post(url, json={"action": "reject", "note": "Again."}, headers=bearer(SOFIA_TOKEN)).status_code == 409
+
+
+def test_queue_lists_unresolved_oldest_first_then_resolved_newest_first(conn, accounts, analysts, held_case):
+    from uuid import uuid4
+
+    from app import ledger
+
+    maria, ben = accounts
+    andrea, _ = analysts
+    ids = [held_case]
+    for _ in range(3):
+        conn.execute("UPDATE accounts SET balance_centavos = 5000000 WHERE id = %s", (maria,))
+        t = ledger.transfer(conn, uuid4(), maria, ben, 4800000)
+        ids.append(conn.execute("SELECT id FROM cases WHERE transfer_id = %s", (t["id"],)).fetchone()[0])
+    a, b, c, d = ids  # ages in days: a 1, b 4, c 3, d 2
+    for case_id, days in zip(ids, (1, 4, 3, 2)):
+        conn.execute("UPDATE cases SET created_at = now() - make_interval(days => %s) WHERE id = %s", (days, case_id))
+    cases.act(conn, c, andrea, "release", "Genuine.")  # resolved, so it moves behind the unresolved ones
+    cases.act(conn, d, andrea, "escalate", "Needs a senior.")  # escalated is still unresolved
+
+    assert [x["id"] for x in cases.find(conn)] == [b, d, a, c]

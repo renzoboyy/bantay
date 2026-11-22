@@ -11,12 +11,14 @@ CREATE TABLE accounts (
     institution_id   BIGINT NOT NULL REFERENCES institutions(id),
     holder_name      TEXT NOT NULL,
     -- 'suspense' is Bantay's own account where held money waits for an analyst.
-    kind             TEXT NOT NULL DEFAULT 'customer' CHECK (kind IN ('customer', 'suspense')),
+    -- 'funding' is where all money enters Bantay: opening balances are transfers out of it.
+    kind             TEXT NOT NULL DEFAULT 'customer' CHECK (kind IN ('customer', 'suspense', 'funding')),
     -- Cached balance: lets Phase 2 lock this row during a transfer.
     -- Must always equal the sum of this account's ledger_entries.
     balance_centavos BIGINT NOT NULL DEFAULT 0,
     -- Last line of defense against overdrafts, even if app code is wrong.
-    CHECK (balance_centavos >= 0),
+    -- The funding account is the one exception: its negative balance is all the money ever put into Bantay.
+    CHECK (balance_centavos >= 0 OR kind = 'funding'),
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -29,7 +31,8 @@ CREATE TABLE transfers (
     -- ₱50,000 per-transfer limit = 5,000,000 centavos.
     amount_centavos BIGINT NOT NULL CHECK (amount_centavos > 0 AND amount_centavos <= 5000000),
     -- completed: receiver has the money. held: money is in suspense. rejected: money went back to the sender.
-    status          TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'held', 'rejected')),
+    -- refused: not enough balance; saved with its key so a retry gets the same answer. It has no entries.
+    status          TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'held', 'rejected', 'refused')),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (from_account_id <> to_account_id)
 );
@@ -48,8 +51,9 @@ CREATE TABLE ledger_entries (
 CREATE INDEX ON ledger_entries (account_id);
 CREATE INDEX ON ledger_entries (transfer_id);
 
--- Exactly one suspense account.
+-- Exactly one suspense account and one funding account.
 CREATE UNIQUE INDEX one_suspense_account ON accounts (kind) WHERE kind = 'suspense';
+CREATE UNIQUE INDEX one_funding_account ON accounts (kind) WHERE kind = 'funding';
 
 -- Why a transfer was held: one row per fraud rule that fired, in plain language.
 CREATE TABLE fraud_flags (
@@ -111,3 +115,5 @@ CREATE TRIGGER case_events_append_only BEFORE UPDATE OR DELETE ON case_events
 INSERT INTO institutions (name, kind) VALUES ('Bantay', 'system');
 INSERT INTO accounts (institution_id, holder_name, kind)
     SELECT id, 'Held funds', 'suspense' FROM institutions WHERE kind = 'system';
+INSERT INTO accounts (institution_id, holder_name, kind)
+    SELECT id, 'Funding', 'funding' FROM institutions WHERE kind = 'system';
