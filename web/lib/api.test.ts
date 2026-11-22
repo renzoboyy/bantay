@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { age, peso, toCentavos } from "./api.ts";
+import { age, peso, scorePct, toCentavos } from "./api.ts";
 
 test("toCentavos parses peso amounts into whole centavos", () => {
   assert.equal(toCentavos("5000"), 500000);
@@ -27,4 +27,9 @@ test("age shows how long a case has waited", () => {
   assert.equal(age("2026-11-22T11:45:00Z", now), "15m");
   assert.equal(age("2026-11-22T11:59:30Z", now), "<1m");
   assert.equal(age("2026-11-22T12:05:00Z", now), "<1m"); // clock skew never shows a negative age
+});
+
+test("scorePct shows a whole percentage, or a dash when unscored", () => {
+  assert.equal(scorePct(0.876), "88%");
+  assert.equal(scorePct(null), "—");
 });

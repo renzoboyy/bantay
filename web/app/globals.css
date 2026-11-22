@@ -288,6 +288,16 @@ textarea {
   font: inherit;
 }
 
+input[type="checkbox"] {
+  width: auto;
+  margin-right: 6px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
 
 .actions {
   display: flex;

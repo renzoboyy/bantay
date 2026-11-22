@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, Case, peso, RULE_LABELS, Summary, when } from "@/lib/api";
+import { api, Case, peso, RULE_LABELS, scorePct, Summary, when } from "@/lib/api";
 import { useAnalyst } from "../../shell";
 
 const ACTIONS = [
@@ -121,6 +121,24 @@ export default function CasePage() {
           </li>
         ))}
       </ul>
+
+      <h2>Fraud score</h2>
+      {found.score === null ? (
+        <p className="hint">Not scored.</p>
+      ) : (
+        <>
+          <p>
+            <strong>{scorePct(found.score)}</strong>
+            {found.factors && found.factors.length > 0 ? ", mostly because of:" : "."}
+          </p>
+          <ul className="reasons">
+            {found.factors?.map((f) => (
+              <li key={f.feature}>{f.text}</li>
+            ))}
+          </ul>
+          <p className="hint">Shadow mode ({found.model_version}): the score ranks cases but never holds or decides one.</p>
+        </>
+      )}
 
       {!closed && (
         <>
