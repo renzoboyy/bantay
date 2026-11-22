@@ -167,3 +167,13 @@ def test_an_analysts_token_cannot_act_as_the_senior(conn, accounts, analysts, he
     forged = {**as_andrea, "X-Analyst-Id": str(analysts[1])}
     assert client.post(url, json={"action": "release", "note": "Pretending."}, headers=forged).status_code == 403
     assert client.get(f"/cases/{held_case}", headers=as_andrea).json()["status"] == "escalated"
+
+# --- Rolling sum (R5) ---
+
+
+def test_splitting_under_the_near_limit_threshold_is_held(conn, accounts):
+    maria, ben = accounts
+    fund_to(conn, maria, 5 * 4499900)
+    statuses = [ledger.transfer(conn, uuid4(), maria, ben, 4499900)["status"] for _ in range(5)]
+    # ₱44,999 each never trips near-limit; the third brings the 10-minute total past ₱100,000.
+    assert statuses == ["completed", "completed", "held", "held", "held"]

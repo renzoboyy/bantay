@@ -83,7 +83,7 @@ Each requirement from `SPEC.md` with what "done" means and the tests that prove 
 
 **Accepted when**
 
-- Each of the four rules holds a transfer that matches it and leaves alone one that does not.
+- Each of the five rules holds a transfer that matches it and leaves alone one that does not.
 - A held transfer has status `held` and one plain-language reason per rule that fired.
 - Held money leaves the sender, does not reach the receiver, and sits in suspense.
 - Several rules can fire on one transfer.

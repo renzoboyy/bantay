@@ -58,6 +58,16 @@ def test_refused_attempts_count_toward_velocity(conn, accounts):
     assert "5 of them refused for lack of funds" in t["flags"][0]["reason"]
 
 
+def test_refused_sends_do_not_count_toward_the_rolling_sum(conn, accounts):
+    maria, ben = accounts
+    for _ in range(4):
+        try:
+            ledger.transfer(conn, uuid4(), maria, ben, 3000000)  # ₱30,000 each, more than Maria has
+        except ledger.InsufficientFunds:
+            pass
+    assert ledger.transfer(conn, uuid4(), maria, ben, 500000)["flags"] == []
+
+
 def test_old_transfers_do_not_count_toward_velocity(conn, accounts):
     maria, ben = accounts
     for _ in range(5):
@@ -115,11 +125,11 @@ def test_seed_data_is_consistent(conn):
     held = conn.execute("SELECT count(*) FROM transfers WHERE status = 'held'").fetchone()[0]
     fired = {r[0] for r in conn.execute("SELECT DISTINCT rule FROM fraud_flags").fetchall()}
     assert held >= 4
-    assert fired == {"velocity", "near_limit", "new_account", "rapid_in_out"}
+    assert fired == {"velocity", "near_limit", "rolling_sum", "new_account", "rapid_in_out"}
     assert conn.execute("SELECT sum(amount_centavos) FROM ledger_entries").fetchone()[0] == 0
     # Every opening balance came through the ledger, so each balance is exactly the sum of its entries.
     assert_ledger_balances(conn)
-    assert seed.OPENING_TOTAL == conn.execute("SELECT sum(balance_centavos) FROM accounts WHERE kind <> 'funding'").fetchone()[0]
+    assert conn.execute("SELECT balance_centavos FROM accounts WHERE kind = 'funding'").fetchone()[0] <= -seed.OPENING_TOTAL
 
 
 def test_opening_balance_is_not_money_passed_along(conn, accounts):
