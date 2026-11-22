@@ -80,6 +80,7 @@ export function age(iso: string, now: number = Date.now()): string {
 export const RULE_LABELS: Record<string, string> = {
   velocity: "Velocity",
   near_limit: "Near limit",
+  rolling_sum: "Rolling sum",
   new_account: "New account",
   rapid_in_out: "Rapid in-and-out",
 };
