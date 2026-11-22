@@ -182,6 +182,19 @@ Money is always whole centavos in `BIGINT` (₱1.00 = 100). There are no floats 
 
 Guardrails on the one allowed use: off by default; the model sees only the case's facts, with amounts pre-formatted so it does no arithmetic; its output is displayed and never parsed or acted on; analyst notes are passed as data with an instruction to ignore any instructions inside them; any failure falls back to the template. With real customer data there would be one more question to answer first: whether case details may be sent to an outside provider at all.
 
+## Training data
+
+`python -m scripts.generate` builds labeled data for a fraud model in its own database, `bantay_train` (dropped and recreated each run; it never touches the dev database). Every transfer goes through the real `ledger.transfer()`, so each one has the status and `fraud_flags` the live rules would give it. A model trained on it sees the same signals it will see in serving.
+
+It runs in two phases because the rules read Postgres `now()` over 10-minute windows:
+
+1. **History.** About 300 accounts and 1,500 ordinary transfers between people and their 2-5 regular payees, each backdated to between 2 hours and 30 days ago right after it is created. Not labeled.
+2. **Recent.** Scenarios run in real time, no backdating. Each instance uses its own fresh accounts, so the windows of different instances never overlap. Every transfer here is labeled in `scenario_labels` (`scenario`, `is_fraud`, `split`).
+
+Each instance is `train` or `test` as a whole. The fraud scenarios use different shapes per split: for example a takeover drain is 6-8 sends of ₱2,000-₱8,000 in train and 9-12 sends of ₱500-₱2,000 in test, and a mule chain is 3 payments in train and 5 in test. Normal traffic includes false positives, such as a ₱45,000 rent payment the near-limit rule holds.
+
+Limit: the model learns this generator, not real fraud. The held-out shapes only show whether it generalizes beyond the exact numbers it was trained on, not whether it would catch fraud nobody here imagined.
+
 ## Known limits
 
 Marked in the code as `shortcut:` comments.
