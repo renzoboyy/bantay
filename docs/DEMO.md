@@ -21,7 +21,7 @@ The second command gives you the same fresh data every time, so the demo always 
 Say: "This completes at once. Underneath, one database transaction wrote two ledger entries, minus ₱1,000 and plus ₱1,000, and moved both balances. Either all of that happens or none of it."
 
 **2. A suspicious transfer (45 seconds).** Same screen → `48000` → Send.
-Say: "This one is held. The amount is within 10% of the ₱50,000 limit, which is one of four fraud rules. Notice the sender's balance dropped but the receiver's did not. The money is in a suspense account, so the sender cannot spend it twice while we decide."
+Say: "This one is held. The amount is within 10% of the ₱50,000 limit, which is one of five fraud rules. Notice the sender's balance dropped but the receiver's did not. The money is in a suspense account, so the sender cannot spend it twice while we decide."
 
 **3. Idempotency (30 seconds).** Press **Retry the same request**.
 Say: "This re-sends the identical request, like a phone retrying after losing signal. Same transfer number, balances unchanged. The request carries an idempotency key, and the database refuses to create a second transfer for the same key."
@@ -43,7 +43,7 @@ Steps 2, 3 and the Sofia half of step 5. Held transfer, retry, senior rejects, a
 ## Likely questions
 
 **Walk me through what happens when Maria sends ₱5,000.**
-Validate the amount. Open a transaction. Lock both account rows, lowest id first. Insert the transfer with the idempotency key; if the key exists, return the original. Check the balance under the lock. Run the four fraud rules. Post a balanced pair of entries, to the receiver if clean or to suspense if flagged, and open a case if flagged. Commit.
+Validate the amount. Open a transaction. Lock both account rows, lowest id first. Insert the transfer with the idempotency key; if the key exists, return the original. Check the balance under the lock. Run the five fraud rules. Post a balanced pair of entries, to the receiver if clean or to suspense if flagged, and open a case if flagged. Commit.
 
 **Why lock in id order?**
 Maria→Ben and Ben→Maria at the same moment would each lock their own sender and wait for the other: a deadlock. With a fixed order both ask for the same row first, so one waits and then proceeds.
@@ -83,6 +83,6 @@ The deadlock above. The lesson was that locks you did not ask for (from foreign 
 - the transfer function and its locking order
 - idempotency handling
 - why every transfer's entries sum to zero, including held ones
-- the four fraud rules and what scam each targets
+- the five fraud rules and what scam each targets
 - who is allowed to take which case action
 - where the language model is allowed and why only there

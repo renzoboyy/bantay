@@ -141,3 +141,14 @@ def test_escalating_analyst_cannot_decide_their_own_escalation(conn, accounts, a
         with pytest.raises(cases.NotAllowed):
             cases.act(conn, held_case, sofia, action, "Deciding my own escalation.")
     assert cases.act(conn, held_case, other, "release", "Checked with the sender.")["status"] == "released"
+
+
+# --- Rolling sum (R5) ---
+
+
+def test_splitting_under_the_near_limit_threshold_is_held(conn, accounts):
+    maria, ben = accounts
+    fund_to(conn, maria, 5 * 4499900)
+    statuses = [ledger.transfer(conn, uuid4(), maria, ben, 4499900)["status"] for _ in range(5)]
+    # ₱44,999 each never trips near-limit; the third brings the 10-minute total past ₱100,000.
+    assert statuses == ["completed", "completed", "held", "held", "held"]

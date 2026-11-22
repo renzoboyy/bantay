@@ -6,6 +6,7 @@ NEAR_LIMIT_CENTAVOS = 4_500_000  # ₱45,000, within 10% of the ₱50,000 limit
 NEW_ACCOUNT_HOURS = 24
 NEW_ACCOUNT_CENTAVOS = 1_000_000  # ₱10,000
 IN_OUT_MIN_CENTAVOS = 500_000  # ₱5,000 received before the in-and-out rule applies
+ROLLING_SUM_CENTAVOS = 10_000_000  # ₱100,000 sent inside the window, this transfer included
 
 
 def peso(centavos):
@@ -29,6 +30,10 @@ def check(cur, transfer_id, sender_id, amount):
             (SELECT count(*) FROM transfers
               WHERE from_account_id = %(sender)s AND status = 'refused'
                 AND created_at > now() - make_interval(mins => %(window)s)) AS refused,
+            -- Money that left or is waiting to leave: refused sends moved nothing, so they do not count.
+            (SELECT coalesce(sum(amount_centavos), 0)::bigint FROM transfers
+              WHERE from_account_id = %(sender)s AND id <> %(transfer)s AND status IN ('completed', 'held')
+                AND created_at > now() - make_interval(mins => %(window)s)) AS sent_total,
             -- Only completed transfers count as received: held money never reached the sender.
             -- Money from Bantay's own accounts (opening balances) is not a customer passing money along.
             (SELECT coalesce(sum(amount_centavos), 0)::bigint FROM transfers
@@ -49,6 +54,13 @@ def check(cur, transfer_id, sender_id, amount):
     # Near limit: amounts just under the cap are a way to move the most money per transfer.
     if amount >= NEAR_LIMIT_CENTAVOS:
         flags.append(("near_limit", f"Amount {peso(amount)} is within 10% of the ₱50,000 per-transfer limit."))
+    # Rolling sum: splitting a large amount into pieces just under the near-limit threshold
+    # (five of ₱44,999) gets past the per-transfer rules, so the total per window is checked too.
+    if facts["sent_total"] + amount >= ROLLING_SUM_CENTAVOS:
+        flags.append((
+            "rolling_sum",
+            f"Sender has sent {peso(facts['sent_total'] + amount)} in the last {WINDOW_MINUTES} minutes, this transfer included.",
+        ))
     # New account: accounts opened for fraud move large sums right after opening.
     if facts["is_new"] and amount >= NEW_ACCOUNT_CENTAVOS:
         flags.append(("new_account", f"Sender account is less than {NEW_ACCOUNT_HOURS} hours old and is sending {peso(amount)}."))

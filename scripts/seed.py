@@ -82,6 +82,10 @@ def main():
         # Scenario 4, rapid in-and-out: Jun receives ₱20,000 and passes ₱19,000 on at once (a mule account).
         send(ids["Ana P."], ids["Jun T."], 20_000)
         send(ids["Jun T."], ids["Rico V."], 19_000)
+        # Scenario 5, rolling sum: Mark splits a large amount into pieces under the near-limit threshold.
+        ledger.fund(conn, ids["Mark E."], 6_000_000)
+        for receiver in ("Bea O.", "Sam U.", "Kim W."):
+            send(ids["Mark E."], ids[receiver], 39_000)
 
         total, held = conn.execute("SELECT count(*), count(*) FILTER (WHERE status = 'held') FROM transfers").fetchone()
         print(f"Seeded {len(ids) + 1} accounts and {total} transfers, {held} of them held for review.")
