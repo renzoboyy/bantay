@@ -8,9 +8,10 @@ When Maria sends ₱5,000 to Ben, Bantay:
 
 1. **moves the money correctly** with double-entry bookkeeping,
 2. **never does it twice and never lets her overspend**, even with retries and many transfers at once,
-3. **judges whether it looks like a scam** with four explainable rules,
-4. **holds suspicious transfers** in a suspense account until a human analyst releases or rejects them, and
-5. **logs every analyst action** in an audit log that cannot be edited.
+3. **judges whether it looks like a scam** with five explainable rules,
+4. **holds suspicious transfers** in a suspense account until a human analyst releases or rejects them,
+5. **logs every analyst action** in an audit log that cannot be edited, and
+6. **scores every transfer** with a small model that explains its top factors, in shadow mode: it ranks, it never holds.
 
 ![Case queue](docs/img/case-queue.jpg)
 
@@ -62,7 +63,9 @@ To start again from fresh data: `docker compose exec api python -m scripts.seed`
 | Part | Where | What it does |
 | --- | --- | --- |
 | Ledger | [`app/ledger.py`](app/ledger.py) | The only code that moves money. Locks, idempotency, balance check, double-entry posting |
-| Fraud rules | [`app/fraud.py`](app/fraud.py) | Velocity, near limit, new account, rapid in-and-out. Each gives a plain-language reason |
+| Fraud rules | [`app/fraud.py`](app/fraud.py) | Velocity, near limit, rolling sum, new account, rapid in-and-out. Each gives a plain-language reason |
+| Fraud score | [`app/score.py`](app/score.py) | Six features, a logistic regression from [`app/model.json`](app/model.json), the top three factors behind each score |
+| Training | [`scripts/generate.py`](scripts/generate.py), [`scripts/train.py`](scripts/train.py) | Labeled synthetic data through the real ledger, then training and evaluation on unseen fraud shapes |
 | Cases | [`app/cases.py`](app/cases.py) | Hold, escalate, release, reject. Role rules and the audit log |
 | Case summary | [`app/summary.py`](app/summary.py) | A short summary of a case. A template by default; optionally drafted by a language model |
 | API | [`app/main.py`](app/main.py) | FastAPI endpoints over the three modules above |
@@ -92,7 +95,7 @@ docker compose up -d db                 # just the database
 python -m venv .venv
 .venv\Scripts\activate                  # Windows; on macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-pytest                                  # 44 tests, against a separate bantay_test database
+pytest                                  # API tests, against a separate bantay_test database
 python -m scripts.seed                  # reset the dev database with synthetic data
 uvicorn app.main:app --reload           # API on http://localhost:8000
 ```
@@ -108,6 +111,27 @@ Every pull request runs both test suites and the production web build in GitHub 
 
 The tests in [`tests/test_safeguards.py`](tests/test_safeguards.py) are worth reading first. Each one fails if its safeguard is removed from the ledger: 20 simultaneous transfers that would overdraw an account, opposite transfers that would deadlock, the same request sent eight times at once.
 
+## The fraud score, and how good it is
+
+Every transfer gets a score from 0 to 100% and the three factors that raised it most, for example "First payment from this sender to this receiver". It runs in **shadow mode**: the score is shown on the case page and can reorder the queue, but only the rules hold a transfer. That is how a new model is usually introduced: measure it next to the rules before trusting it with money.
+
+**How it was measured.** [`scripts/generate.py`](scripts/generate.py) runs about 1,450 labeled transfers through the real ledger: ordinary traffic plus five fraud shapes (account takeover, splitting, mule chains, many victims paying one mule, a new account cashing out). The model trains on one variant of each shape and is tested on a different one it never saw: a mule chain of 3 hops in training and 5 in the test, 6 victims of ₱5,000–₱9,000 in training and 12 victims of ₱1,000–₱3,000 in the test.
+
+| On the held-out test set (726 transfers, 55 of them fraud) | Model | Rules alone |
+| --- | --- | --- |
+| Precision in the top 20, about what an analyst reviews in a day | 100% | |
+| Precision of everything held | | 36.5% |
+| Recall (frauds caught) | 65.5% at a score of 50% or more | 34.5% |
+| Frauds the model scored 50%+ that no rule fired on | 23 | |
+
+**What these numbers do not prove.**
+
+- **The model learned my generator.** Every row is synthetic, so the honest claim is narrower than "it catches fraud": it generalises from one shape of each scam to a different shape of the same scam.
+- **One feature does most of the work.** "First payment to this receiver" has by far the largest weight (5.7 after scaling, against 2.2 for amount). That is partly true of real scams, which nearly always pay someone new, and partly an artefact: the generator's ordinary customers mostly pay people they have paid before. On real traffic, with more legitimate new payees, precision would drop.
+- **Accuracy is not reported.** About 8% of rows are fraud, so a model that always says "not fraud" would score 92% and catch nothing.
+
+To retrain: `pip install -r requirements-dev.txt`, `python -m scripts.generate`, `python -m scripts.train`. That rewrites `app/model.json`, metrics included.
+
 ## Optional: language-model case summary
 
 The case page shows a short summary of each case. By default it is a fixed template. To have a language model draft it instead, create a `.env` file next to `docker-compose.yml`:
@@ -121,4 +145,4 @@ The model only reads facts already shown on the case page and its text is only d
 
 ## Status
 
-Phases 1–3 are done: ledger, fraud rules, case management, web UI, tests, CI. Still to come: an ML risk score with top-factor explanations (R8), a supervisor dashboard across institutions (R7), and a public deployment.
+Phases 1–4 are built: ledger, five fraud rules, case management with analyst sign-in, web UI, the shadow-mode fraud score (R8) and the supervisor dashboard (R7). Still to come: a written threat model and a public deployment, planned for after January 3.
