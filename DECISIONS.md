@@ -18,7 +18,7 @@
 - Lock first, then claim the idempotency key. The first version did it the other way round and deadlocked under the concurrency test: the insert's foreign keys take a weaker lock on the account rows, and two transfers upgrading from it at once block each other.
 - Held money goes to a suspense account instead of staying with the sender. Rejected holding without moving money, because the sender could spend it while the case is open and a release could then fail.
 - Fraud rules run inside the transfer transaction, under the sender's lock. Rejected a background job after commit (a fast second transfer could get out first) and a weighted score (that is what the Phase 4 ML score is for; rules stay explainable).
-- Two analyst roles. Any analyst can act on an open case; only a senior can release or reject an escalated one. No real logins: the analyst comes from a header, which is fine for synthetic data and marked as a shortcut.
+- Two analyst roles. Any analyst can act on an open case; only a senior can release or reject an escalated one. Analysts sign in with a fixed demo token (see the Phase 4 entry below).
 - Ledger entries and the audit log are append-only by database trigger, so even a careless query cannot rewrite history.
 - A language model is allowed in exactly one place: drafting a case summary for the analyst, off by default, with a template fallback. Rejected using one for scoring or decisions: not repeatable, not explainable enough, and it can be steered by text that fraudsters control.
 - Deployment stays local for now. Rejected Azure for the moment because it costs money; the deploy guide describes a free route instead.

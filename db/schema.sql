@@ -72,7 +72,9 @@ CREATE INDEX ON transfers (to_account_id, created_at);
 CREATE TABLE analysts (
     id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
-    role TEXT NOT NULL CHECK (role IN ('analyst', 'senior'))
+    role TEXT NOT NULL CHECK (role IN ('analyst', 'senior')),
+    -- SHA-256 hex of the bearer token. Tokens are long and random, so a fast hash is enough; slow password hashing is for low-entropy human passwords.
+    token_hash TEXT NOT NULL UNIQUE
 );
 
 -- One case per held transfer. released: money delivered. rejected: money returned to the sender.

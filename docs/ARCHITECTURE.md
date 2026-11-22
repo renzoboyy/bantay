@@ -110,6 +110,12 @@ stateDiagram-v2
 | release | any analyst on an open case; once escalated, a senior other than the one who escalated it | suspense → receiver |
 | reject | same as release | suspense → sender |
 
+### Who is acting
+
+Each analyst has one token, sent as `Authorization: Bearer <token>`. The database holds only its SHA-256 hash (`analysts.token_hash`), and a FastAPI dependency looks the analyst up from it. A missing or unknown token is a 401, on every `/cases...` endpoint (reads too), on `/analysts` and on `GET /me`. The analyst id used for the role check and the audit log always comes from the token, never from the request body or a header the caller chooses.
+
+A fast hash is enough because the tokens are long and random; slow password hashing exists for low-entropy human passwords. Rejected: bcrypt (solves a problem long random tokens do not have), JWT (needs signing keys and expiry for no gain with three fixed analysts) and OAuth (an identity provider for a demo).
+
 Every action needs a note. The status change, the money movement and the audit entry commit in one transaction. The case row is locked first, so two analysts acting at once are handled one after the other and the second is told the case is closed.
 
 ## Fraud rules
@@ -159,6 +165,7 @@ erDiagram
     }
     analysts {
         text role "analyst or senior"
+        text token_hash "SHA-256 of the bearer token"
     }
 ```
 
@@ -179,7 +186,7 @@ Guardrails on the one allowed use: off by default; the model sees only the case'
 
 Marked in the code as `shortcut:` comments.
 
-- **No real login.** The analyst is whoever the `X-Analyst-Id` header says. Fine for a synthetic demo, not for anything else.
+- **Demo tokens are fixed and public.** The three analyst tokens are in the README and `.env.example` on purpose, because the data is synthetic. There is no expiry, rotation, rate limiting or per-user sign-up; real use would need all of them, and an identity provider.
 - **No connection pool.** One connection per request.
 - **Zero-sum is enforced by code and tests, not by the database.** `ledger.py` is the only writer; a constraint trigger would be the next step if that changed.
 - **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.

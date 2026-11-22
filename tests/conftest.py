@@ -1,3 +1,4 @@
+import hashlib
 import os
 from pathlib import Path
 
@@ -54,6 +55,14 @@ def balance(conn, account_id):
     return conn.execute("SELECT balance_centavos FROM accounts WHERE id = %s", (account_id,)).fetchone()[0]
 
 
+ANDREA_TOKEN = "test-andrea-token-000000"
+SOFIA_TOKEN = "test-sofia-token-0000000"
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
 def fund_to(conn, account_id, target):
     """Top an account up to `target` centavos through the ledger, so balances always equal their entries."""
     from app import ledger
@@ -63,8 +72,12 @@ def fund_to(conn, account_id, target):
 
 @pytest.fixture
 def analysts(conn):
-    """An analyst and a senior."""
-    rows = conn.execute("INSERT INTO analysts (name, role) VALUES ('Andrea', 'analyst'), ('Sofia', 'senior') RETURNING id").fetchall()
+    """An analyst and a senior. Returns their ids; their tokens are ANDREA_TOKEN and SOFIA_TOKEN."""
+    h = lambda t: hashlib.sha256(t.encode()).hexdigest()
+    rows = conn.execute(
+        "INSERT INTO analysts (name, role, token_hash) VALUES ('Andrea', 'analyst', %s), ('Sofia', 'senior', %s) RETURNING id",
+        (h(ANDREA_TOKEN), h(SOFIA_TOKEN)),
+    ).fetchall()
     return rows[0][0], rows[1][0]
 
 

@@ -5,6 +5,7 @@ With --if-empty it does nothing when the database already has tables (used when 
 Everything here is invented. Institution and holder names do not refer to real banks or people.
 """
 
+import hashlib
 import os
 import random
 import sys
@@ -23,7 +24,12 @@ HOLDERS = [
     "Noel B.", "Grace L.", "Dante C.", "Joy R.", "Mark E.", "Ella F.", "Vic N.", "Rosa Q.",
     "Leo H.", "Mia K.", "Art J.", "Bea O.", "Sam U.", "Kim W.", "Ray Y.", "Dina Z.",
 ]
-ANALYSTS = [("Andrea (analyst)", "analyst"), ("Miguel (analyst)", "analyst"), ("Sofia (senior)", "senior")]
+# Public on purpose: these are synthetic demo credentials, also listed in .env.example and the README.
+ANALYSTS = [
+    ("Andrea (analyst)", "analyst", "demo-andrea-token-0001"),
+    ("Miguel (analyst)", "analyst", "demo-miguel-token-0002"),
+    ("Sofia (senior)", "senior", "demo-sofia-token-0003"),
+]
 OPENING_CENTAVOS = 6_000_000  # every account starts with ₱60,000
 OPENING_TOTAL = OPENING_CENTAVOS * (len(HOLDERS) + 1)  # +1 for the new account in the fraud scenarios
 
@@ -37,7 +43,10 @@ def main():
         conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
         conn.execute(SCHEMA)
         with conn.cursor() as cur:
-            cur.executemany("INSERT INTO analysts (name, role) VALUES (%s, %s)", ANALYSTS)
+            cur.executemany(
+                "INSERT INTO analysts (name, role, token_hash) VALUES (%s, %s, %s)",
+                [(name, role, hashlib.sha256(token.encode()).hexdigest()) for name, role, token in ANALYSTS],
+            )
         institution_ids = [
             conn.execute("INSERT INTO institutions (name, kind) VALUES (%s, %s) RETURNING id", row).fetchone()[0]
             for row in INSTITUTIONS

@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app import cases
 from app.main import app
-from tests.conftest import balance
+from tests.conftest import ANDREA_TOKEN, SOFIA_TOKEN, balance, bearer
 from tests.test_safeguards import in_threads
 
 client = TestClient(app)
@@ -116,26 +116,27 @@ def test_audit_log_is_append_only(conn, analysts, held_case):
 
 
 def test_api_case_queue(conn, analysts, held_case):
-    andrea, sofia = analysts
-    assert [a["role"] for a in client.get("/analysts").json()] == ["analyst", "senior"]
-    assert [c["id"] for c in client.get("/cases?status=open").json()] == [held_case]
-    assert client.get("/cases?status=released").json() == []
-    assert client.get("/cases?status=nonsense").status_code == 422
-    assert client.get("/cases/999999").status_code == 404
-    assert client.get("/cases/99999999999999999999999").status_code == 422  # too big for the database, refused cleanly
+    as_andrea = bearer(ANDREA_TOKEN)
+    assert client.get("/me", headers=as_andrea).json() == {"id": analysts[0], "name": "Andrea", "role": "analyst"}
+    assert [a["role"] for a in client.get("/analysts", headers=as_andrea).json()] == ["analyst", "senior"]
+    assert [c["id"] for c in client.get("/cases?status=open", headers=as_andrea).json()] == [held_case]
+    assert client.get("/cases?status=released", headers=as_andrea).json() == []
+    assert client.get("/cases?status=nonsense", headers=as_andrea).status_code == 422
+    assert client.get("/cases/999999", headers=as_andrea).status_code == 404
+    assert client.get("/cases/99999999999999999999999", headers=as_andrea).status_code == 422  # too big for the database, refused cleanly
 
     url = f"/cases/{held_case}/actions"
-    assert client.post(url, json={"action": "release", "note": "x"}).status_code == 422  # no analyst header
-    assert client.post(url, json={"action": "delete", "note": "x"}, headers={"X-Analyst-Id": str(andrea)}).status_code == 422
-    assert client.post(url, json={"action": "release", "note": ""}, headers={"X-Analyst-Id": str(andrea)}).status_code == 422
-    assert client.post(url, json={"action": "release", "note": "x" * 2001}, headers={"X-Analyst-Id": str(andrea)}).status_code == 422
-    assert client.post(url, json={"action": "escalate", "note": "Needs a senior."}, headers={"X-Analyst-Id": str(andrea)}).json()["status"] == "escalated"
-    assert client.post(url, json={"action": "release", "note": "ok"}, headers={"X-Analyst-Id": str(andrea)}).status_code == 403
+    assert client.post(url, json={"action": "release", "note": "x"}).status_code == 401  # no token
+    assert client.post(url, json={"action": "delete", "note": "x"}, headers=bearer(ANDREA_TOKEN)).status_code == 422
+    assert client.post(url, json={"action": "release", "note": ""}, headers=bearer(ANDREA_TOKEN)).status_code == 422
+    assert client.post(url, json={"action": "release", "note": "x" * 2001}, headers=bearer(ANDREA_TOKEN)).status_code == 422
+    assert client.post(url, json={"action": "escalate", "note": "Needs a senior."}, headers=bearer(ANDREA_TOKEN)).json()["status"] == "escalated"
+    assert client.post(url, json={"action": "release", "note": "ok"}, headers=bearer(ANDREA_TOKEN)).status_code == 403
 
-    released = client.post(url, json={"action": "release", "note": "Reviewed."}, headers={"X-Analyst-Id": str(sofia)})
+    released = client.post(url, json={"action": "release", "note": "Reviewed."}, headers=bearer(SOFIA_TOKEN))
     assert released.status_code == 200
     assert [e["action"] for e in released.json()["events"]] == ["open", "escalate", "release"]
-    assert client.post(url, json={"action": "reject", "note": "Again."}, headers={"X-Analyst-Id": str(sofia)}).status_code == 409
+    assert client.post(url, json={"action": "reject", "note": "Again."}, headers=bearer(SOFIA_TOKEN)).status_code == 409
 
 
 def test_queue_lists_unresolved_oldest_first_then_resolved_newest_first(conn, accounts, analysts, held_case):

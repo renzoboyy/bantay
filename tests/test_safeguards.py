@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import ledger
 from app.main import app
-from tests.conftest import TEST_URL, balance, fund_to
+from tests.conftest import ANDREA_TOKEN, TEST_URL, balance, bearer, fund_to
 
 client = TestClient(app)
 
@@ -135,13 +135,38 @@ def test_escalating_analyst_cannot_decide_their_own_escalation(conn, accounts, a
     from app import cases
 
     _, sofia = analysts
-    other = conn.execute("INSERT INTO analysts (name, role) VALUES ('Luis', 'senior') RETURNING id").fetchone()[0]
+    other = conn.execute("INSERT INTO analysts (name, role, token_hash) VALUES ('Luis', 'senior', 'luis-hash') RETURNING id").fetchone()[0]
     cases.act(conn, held_case, sofia, "escalate", "Needs a second pair of eyes.")
     for action in ("release", "reject"):
         with pytest.raises(cases.NotAllowed):
             cases.act(conn, held_case, sofia, action, "Deciding my own escalation.")
     assert cases.act(conn, held_case, other, "release", "Checked with the sender.")["status"] == "released"
 
+
+PROTECTED = ["/me", "/analysts", "/cases", "/cases/1", "/cases/1/summary"]
+
+
+@pytest.mark.parametrize("path", PROTECTED)
+def test_missing_or_wrong_token_gets_401(conn, analysts, held_case, path):
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=bearer("not-a-real-token-0000000")).status_code == 401
+    assert client.get(path, headers={"Authorization": ANDREA_TOKEN}).status_code == 401  # not the Bearer scheme
+
+
+def test_acting_on_a_case_needs_a_known_token(conn, analysts, held_case):
+    url, body = f"/cases/{held_case}/actions", {"action": "hold", "note": "x"}
+    assert client.post(url, json=body).status_code == 401
+    assert client.post(url, json=body, headers=bearer("not-a-real-token-0000000")).status_code == 401
+
+
+def test_an_analysts_token_cannot_act_as_the_senior(conn, accounts, analysts, held_case):
+    url = f"/cases/{held_case}/actions"
+    as_andrea = bearer(ANDREA_TOKEN)
+    assert client.post(url, json={"action": "escalate", "note": "Needs a senior."}, headers=as_andrea).status_code == 200
+    # An old X-Analyst-Id header must change nothing: the token decides who acts.
+    forged = {**as_andrea, "X-Analyst-Id": str(analysts[1])}
+    assert client.post(url, json={"action": "release", "note": "Pretending."}, headers=forged).status_code == 403
+    assert client.get(f"/cases/{held_case}", headers=as_andrea).json()["status"] == "escalated"
 
 # --- Rolling sum (R5) ---
 

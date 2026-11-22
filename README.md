@@ -33,6 +33,14 @@ Then open:
 - **http://localhost:3000** the web UI (case queue, case pages, send money)
 - **http://localhost:8000/docs** the API, with a page to try every endpoint
 
+**Sign in** with one of these demo analyst tokens (also in [`.env.example`](.env.example)). They are public on purpose: the data is synthetic, so there is nothing to protect.
+
+| Analyst | Role | Token |
+| --- | --- | --- |
+| Andrea | analyst | `demo-andrea-token-0001` |
+| Miguel | analyst | `demo-miguel-token-0002` |
+| Sofia | senior | `demo-sofia-token-0003` |
+
 The first start fills the database with 25 invented accounts, about 90 ordinary transfers and one fraud scenario per rule, so the case queue already has cases in it.
 
 To start again from fresh data: `docker compose exec api python -m scripts.seed`
@@ -46,8 +54,8 @@ To start again from fresh data: `docker compose exec api python -m scripts.seed`
 | Press **Retry the same request** | Idempotency: same transfer number, balances do not move again |
 | **Send money:** ₱60,000 | Refused: over the limit |
 | Send ₱100 from the same sender six times quickly | The sixth is held by the velocity rule |
-| **Case queue:** open a case as *Andrea (analyst)*, write a note, **Escalate** | The case moves to Escalated; Release and Reject are now disabled for Andrea |
-| Switch **Acting as** to *Sofia (senior)*, **Release** | The money reaches the receiver and the audit log shows who did what and why |
+| **Case queue:** signed in as Andrea, open a case, write a note, **Escalate** | The case moves to Escalated; Release and Reject are now disabled for Andrea |
+| **Sign out**, sign in with Sofia's token, then **Release** | The money reaches the receiver and the audit log shows who did what and why |
 
 ## How it works
 

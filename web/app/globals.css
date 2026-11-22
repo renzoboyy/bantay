@@ -266,10 +266,14 @@ label {
   margin-top: 0;
 }
 
-.acting label,
-label.acting {
-  margin: 0;
-  font-weight: 400;
+.acting button {
+  padding: 4px 10px;
+  border: 1px solid #c9d3e2;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
 }
 
 input,
@@ -284,9 +288,6 @@ textarea {
   font: inherit;
 }
 
-.acting select {
-  width: auto;
-}
 
 .actions {
   display: flex;
