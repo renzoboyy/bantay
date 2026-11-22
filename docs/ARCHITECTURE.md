@@ -215,6 +215,17 @@ A logistic regression over six features gives every transfer a score between 0 a
 - **Factors are coefficient × how unusual the value is.** Only factors that raised the score are offered as reasons.
 - **Measured on fraud shapes training never saw.** The figures are kept in `app/model.json` under `metrics`. Accuracy is not reported: fraud is a few percent of rows, so "never fraud" would score above 90%.
 
+## Supervisor dashboard
+
+`GET /dashboard` and the `/dashboard` page, for seniors only (an analyst gets 403; there is no new role). `app/dashboard.py` is read-only plain SQL with its windows and thresholds as constants at the top. Four panels, each tied to a scam pattern:
+
+- **Fan-in:** receivers with 5 or more distinct customer senders in the last hour, the shape of many victims paying one account.
+- **Mule chains:** A pays B, then B sends at least 80% of that on to C within 10 minutes. The 80% test is integer math (`out * 5 >= in * 4`).
+- **Held by institution pair:** count and total centavos of held transfers, by sender institution and receiver institution.
+- **Watchlist:** completed transfers with the highest latest fraud score. Completed transfers are final, so it has no actions.
+
+Fan-in lives here and not in the real-time rules because a transfer locks only its sender and receiver rows. Judging one transfer against every other sender to the same receiver would mean reading rows the transfer does not hold locks on, and the pattern spans institutions, which is what R7 is for. A supervisor sees it after the fact, and the fan-in count is also one of the score's features.
+
 ## Known limits
 
 Marked in the code as `shortcut:` comments.

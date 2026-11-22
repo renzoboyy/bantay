@@ -61,7 +61,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {analyst && (
           <>
             <nav>
-              {NAV.map((item) => (
+              {[...NAV, ...(analyst.role === "senior" ? [{ href: "/dashboard", label: "Dashboard" }] : [])].map((item) => (
                 <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
                   {item.label}
                 </Link>
