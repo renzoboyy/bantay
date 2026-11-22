@@ -42,21 +42,27 @@ def test_fan_in(conn, analysts, institution_id):
     assert (row["receiver_id"], row["senders"], row["total_centavos"]) == (receiver, 5, 500000)
 
 
-def chain(conn, institution_id, passed):
+def chain(conn, institution_id, passed, received=1000000):
     a, b, c = people(conn, institution_id, 3)
-    ledger.transfer(conn, uuid4(), a, b, 100000)
+    ledger.transfer(conn, uuid4(), a, b, received)
     ledger.transfer(conn, uuid4(), b, c, passed)
 
 
 def test_mule_chain_at_90_percent(conn, analysts, institution_id):
-    chain(conn, institution_id, 90000)
+    chain(conn, institution_id, 900000)
     [row] = get().json()["mule_chains"]
     assert (row["first"], row["middle"], row["last"], row["in_centavos"], row["out_centavos"]) == (
-        "Person 0", "Person 1", "Person 2", 100000, 90000)
+        "Person 0", "Person 1", "Person 2", 1000000, 900000)
 
 
 def test_no_mule_chain_at_50_percent(conn, analysts, institution_id):
-    chain(conn, institution_id, 50000)
+    chain(conn, institution_id, 500000)
+    assert get().json()["mule_chains"] == []
+
+
+def test_sending_more_than_arrived_or_tiny_amounts_is_not_a_chain(conn, analysts, institution_id):
+    chain(conn, institution_id, 1500000, received=1000000)  # ₱15,000 out after ₱10,000 in: own money
+    chain(conn, institution_id, 90000, received=100000)  # ₱1,000 in: below the floor
     assert get().json()["mule_chains"] == []
 
 
