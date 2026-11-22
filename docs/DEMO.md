@@ -33,6 +33,9 @@ Say: "Every held transfer opens a case. The seed data includes one scenario per 
 Say: "Every action needs a note, and it lands in the audit log with who and when. Now that it is escalated, look: Release and Reject are disabled for Andrea. Only a senior can decide an escalated case." **Sign out**, sign in with Sofia's token, `demo-sofia-token-0003` → note → **Reject**.
 Say: "Rejecting moved the money from suspense back to the sender, as another balanced pair of entries. The status change, the money movement and the log entry committed together. And the log is append-only: a database trigger refuses any update or delete."
 
+**5b. The supervisor dashboard (optional, 30 seconds).** Still signed in as Sofia, open Dashboard (analysts do not see it).
+Say: "These are patterns across many transfers: many people paying one account, money passed straight on, held money by institution pair, and a read-only watchlist of the highest-scoring completed transfers."
+
 **6. The proof (60 seconds).** Show `tests/test_safeguards.py` or run `pytest -v`.
 Say: "The part I care most about is that each safeguard has a test that fails if you remove it. This one fires 20 transfers at once at an account that can afford ten. Exactly ten succeed and the balance ends at exactly zero. When I first wrote the locking I got a real deadlock from this test, and fixing it taught me the lock has to come before the insert."
 
