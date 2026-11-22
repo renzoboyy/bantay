@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, Case, CaseStatus, peso, RULE_LABELS, when } from "@/lib/api";
+import { age, api, Case, CaseStatus, peso, RULE_LABELS, when } from "@/lib/api";
 
 const TABS: { status: CaseStatus; label: string }[] = [
   { status: "open", label: "Open" },
@@ -21,6 +21,8 @@ export default function CaseQueue() {
     setError("");
     api<Case[]>(`/cases?status=${status}`).then(setCases).catch((e) => setError(e.message));
   }, [status]);
+
+  const unresolved = status === "open" || status === "escalated";
 
   return (
     <>
@@ -52,6 +54,7 @@ export default function CaseQueue() {
                 <th className="num">Amount</th>
                 <th>Why it was held</th>
                 <th>Opened</th>
+                {unresolved && <th>Held</th>}
               </tr>
             </thead>
             <tbody>
@@ -77,6 +80,7 @@ export default function CaseQueue() {
                     ))}
                   </td>
                   <td>{when(c.created_at)}</td>
+                  {unresolved && <td>{age(c.created_at)}</td>}
                 </tr>
               ))}
             </tbody>
