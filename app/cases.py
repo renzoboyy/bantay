@@ -32,7 +32,7 @@ def open_case(cur, transfer_id):
 
 
 def find(conn, status=None, case_id=None):
-    """Cases with who sent what to whom and why it was held, newest first."""
+    """Cases with who sent what to whom and why it was held: unresolved ones oldest first, then resolved ones newest first."""
     return conn.cursor(row_factory=dict_row).execute(
         """
         SELECT c.id, c.status, c.created_at, c.updated_at,
@@ -47,8 +47,10 @@ def find(conn, status=None, case_id=None):
           JOIN accounts r ON r.id = t.to_account_id JOIN institutions ri ON ri.id = r.institution_id
          WHERE (%(status)s::text IS NULL OR c.status = %(status)s)
            AND (%(case_id)s::bigint IS NULL OR c.id = %(case_id)s)
-         ORDER BY c.created_at DESC, c.id DESC
-         -- shortcut: newest 200 only, add paging when the queue outgrows one screen
+         ORDER BY (c.status IN ('released', 'rejected')),
+                  CASE WHEN c.status IN ('released', 'rejected') THEN NULL ELSE c.created_at END ASC,
+                  c.created_at DESC, c.id DESC
+         -- shortcut: first 200 only, add paging when the queue outgrows one screen
          LIMIT 200
         """,
         {"status": status, "case_id": case_id},

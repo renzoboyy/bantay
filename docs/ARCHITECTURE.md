@@ -182,6 +182,7 @@ Marked in the code as `shortcut:` comments.
 - **No connection pool.** One connection per request.
 - **Zero-sum is enforced by code and tests, not by the database.** `ledger.py` is the only writer; a constraint trigger would be the next step if that changed.
 - **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.
+- **Cases have no deadline.** The queue lists unresolved cases oldest first and shows how long each has waited; nothing is released or rejected automatically.
 - **Summaries are regenerated on every view.**
 
 ## Terms used here that are not in the glossary yet
