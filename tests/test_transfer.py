@@ -53,12 +53,15 @@ def test_funding_comes_through_the_ledger_in_pieces(conn, accounts):
         ledger.fund(conn, ledger.suspense_id(conn.cursor(row_factory=dict_row)), 100)
 
 
-def test_insufficient_funds_saves_nothing(conn, accounts):
+def test_insufficient_funds_is_saved_as_refused_and_moves_no_money(conn, accounts):
     maria, ben = accounts
     with pytest.raises(ledger.InsufficientFunds):
         ledger.transfer(conn, uuid4(), maria, ben, 1000001)
     assert balance(conn, maria) == 1000000
-    assert conn.execute("SELECT count(*) FROM transfers WHERE from_account_id = %s", (maria,)).fetchone()[0] == 0
+    refused = conn.execute("SELECT id, status FROM transfers WHERE from_account_id = %s", (maria,)).fetchall()
+    assert [r[1] for r in refused] == ["refused"]
+    assert conn.execute("SELECT count(*) FROM ledger_entries WHERE transfer_id = %s", (refused[0][0],)).fetchone()[0] == 0
+    assert_ledger_balances(conn)
 
 
 def test_api_transfer(conn, accounts):

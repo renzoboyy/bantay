@@ -9,6 +9,9 @@ from app import cases, fraud
 LIMIT_CENTAVOS = 5_000_000  # ₱50,000 per transfer
 
 
+REFUSED = "The sender does not have enough balance."
+
+
 class TransferError(Exception):
     """A transfer that was refused. Nothing was saved."""
 
@@ -87,27 +90,38 @@ def transfer(conn, idempotency_key, from_id, to_id, amount):
             original = cur.execute("SELECT * FROM transfers WHERE idempotency_key = %s", (idempotency_key,)).fetchone()
             if (original["from_account_id"], original["to_account_id"], original["amount_centavos"]) != (from_id, to_id, amount):
                 raise IdempotencyConflict("This idempotency key was already used for a different transfer.")
+            if original["status"] == "refused":
+                raise InsufficientFunds(REFUSED)
             return get_transfer(cur, original["id"])
 
-        # Raising here rolls the whole transaction back, including the claimed key, so a retry can succeed later.
+        # A refusal is saved with its key, not rolled back: the key belongs to one send, and that send failed.
+        # Otherwise a delayed automatic retry could succeed after a top-up and send money the user thought
+        # was never sent. Only a new send (a new key) can try again. No entries: no money moves.
         if balances[from_id] < amount:
-            raise InsufficientFunds("The sender does not have enough balance.")
+            cur.execute("UPDATE transfers SET status = 'refused' WHERE id = %s", (claimed["id"],))
+        else:
+            return _deliver_or_hold(cur, claimed["id"], from_id, to_id, amount)
+    # Raised only after the transaction has committed, so the refusal is kept.
+    raise InsufficientFunds(REFUSED)
 
-        # Fraud (R5): judged here, inside the transaction and under the sender's lock.
-        flags = fraud.check(cur, claimed["id"], from_id, amount)
-        if flags:
-            # A held transfer still takes the money from the sender, but parks it in the suspense account
-            # instead of delivering it. The sender cannot spend it again while an analyst decides.
-            # The suspense row is only ever locked after the customer rows, so lock order stays consistent.
-            cur.execute("UPDATE transfers SET status = 'held' WHERE id = %s", (claimed["id"],))
-            cur.executemany(
-                "INSERT INTO fraud_flags (transfer_id, rule, reason) VALUES (%s, %s, %s)",
-                [(claimed["id"], rule, reason) for rule, reason in flags],
-            )
-            cases.open_case(cur, claimed["id"])
-            to_id = suspense_id(cur)
-        _post(cur, claimed["id"], from_id, to_id, amount)
-        return get_transfer(cur, claimed["id"])
+
+def _deliver_or_hold(cur, transfer_id, from_id, to_id, amount):
+    """The money-moving half of transfer(). Runs inside its transaction, under its locks, after the balance check."""
+    # Fraud (R5): judged here, inside the transaction and under the sender's lock.
+    flags = fraud.check(cur, transfer_id, from_id, amount)
+    if flags:
+        # A held transfer still takes the money from the sender, but parks it in the suspense account
+        # instead of delivering it. The sender cannot spend it again while an analyst decides.
+        # The suspense row is only ever locked after the customer rows, so lock order stays consistent.
+        cur.execute("UPDATE transfers SET status = 'held' WHERE id = %s", (transfer_id,))
+        cur.executemany(
+            "INSERT INTO fraud_flags (transfer_id, rule, reason) VALUES (%s, %s, %s)",
+            [(transfer_id, rule, reason) for rule, reason in flags],
+        )
+        cases.open_case(cur, transfer_id)
+        to_id = suspense_id(cur)
+    _post(cur, transfer_id, from_id, to_id, amount)
+    return get_transfer(cur, transfer_id)
 
 
 def fund(conn, account_id, amount):

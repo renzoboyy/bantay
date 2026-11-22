@@ -59,13 +59,20 @@ def test_same_key_with_different_details_is_refused(conn, accounts):
     assert client.post("/transfers", json=body).status_code == 409
 
 
-def test_failed_transfer_does_not_use_up_the_key(conn, accounts):
+def test_refused_send_stays_refused_on_retry(conn, accounts):
     maria, ben = accounts
     key = uuid4()
     with pytest.raises(ledger.InsufficientFunds):
         ledger.transfer(conn, key, maria, ben, 2000000)
+    # The user tops up. A delayed automatic retry of the failed send must not go through now.
     fund_to(conn, maria, 5000000)
-    assert ledger.transfer(conn, key, maria, ben, 2000000)["status"] == "completed"
+    with pytest.raises(ledger.InsufficientFunds):
+        ledger.transfer(conn, key, maria, ben, 2000000)
+    body = {"idempotency_key": str(key), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 2000000}
+    assert client.post("/transfers", json=body).status_code == 422
+    assert balance(conn, maria) == 5000000
+    # A new send has a new key and goes through.
+    assert ledger.transfer(conn, uuid4(), maria, ben, 2000000)["status"] == "completed"
 
 
 # --- Row locking (R3) ---

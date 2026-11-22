@@ -31,7 +31,8 @@ CREATE TABLE transfers (
     -- ₱50,000 per-transfer limit = 5,000,000 centavos.
     amount_centavos BIGINT NOT NULL CHECK (amount_centavos > 0 AND amount_centavos <= 5000000),
     -- completed: receiver has the money. held: money is in suspense. rejected: money went back to the sender.
-    status          TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'held', 'rejected')),
+    -- refused: not enough balance; saved with its key so a retry gets the same answer. It has no entries.
+    status          TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'held', 'rejected', 'refused')),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (from_account_id <> to_account_id)
 );

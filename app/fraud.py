@@ -21,9 +21,14 @@ def check(cur, transfer_id, sender_id, amount):
     facts = cur.execute(
         """
         SELECT
+            -- Every attempt counts, refused ones included: many failed sends in a row is someone probing
+            -- an account they have taken over.
             (SELECT count(*) FROM transfers
               WHERE from_account_id = %(sender)s AND id <> %(transfer)s
                 AND created_at > now() - make_interval(mins => %(window)s)) AS sent,
+            (SELECT count(*) FROM transfers
+              WHERE from_account_id = %(sender)s AND status = 'refused'
+                AND created_at > now() - make_interval(mins => %(window)s)) AS refused,
             -- Only completed transfers count as received: held money never reached the sender.
             -- Money from Bantay's own accounts (opening balances) is not a customer passing money along.
             (SELECT coalesce(sum(amount_centavos), 0)::bigint FROM transfers
@@ -39,7 +44,8 @@ def check(cur, transfer_id, sender_id, amount):
     flags = []
     # Velocity: scammers who control an account drain it in many quick transfers.
     if facts["sent"] >= VELOCITY_MAX:
-        flags.append(("velocity", f"Sender already made {facts['sent']} transfers in the last {WINDOW_MINUTES} minutes."))
+        refused = f", {facts['refused']} of them refused for lack of funds" if facts["refused"] else ""
+        flags.append(("velocity", f"Sender already made {facts['sent']} transfers in the last {WINDOW_MINUTES} minutes{refused}."))
     # Near limit: amounts just under the cap are a way to move the most money per transfer.
     if amount >= NEAR_LIMIT_CENTAVOS:
         flags.append(("near_limit", f"Amount {peso(amount)} is within 10% of the ₱50,000 per-transfer limit."))
