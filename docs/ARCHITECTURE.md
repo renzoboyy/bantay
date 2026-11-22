@@ -50,7 +50,7 @@ sequenceDiagram
         DB-->>API: nothing inserted
         API-->>App: the original transfer (no money moves)
     else new key
-        API->>API: balance enough? (else roll back, nothing saved)
+        API->>API: balance enough? (else save it as refused, no entries)
         API->>DB: fraud facts: recent sends, recent receipts, account age
         alt no rule fires
             API->>DB: entries: Maria −5,000 · Ben +5,000
@@ -70,7 +70,7 @@ sequenceDiagram
 | Lock both rows first | Without the lock, two transfers read the same balance and both spend it. It comes before the insert because the insert's foreign keys take a weaker lock on the same rows, and two transfers upgrading from that at once deadlock. The concurrency test found this. |
 | Lowest id first | Maria→Ben and Ben→Maria at the same moment would otherwise each hold one row and wait for the other forever. A fixed order means one simply waits. |
 | Claim the key with `ON CONFLICT DO NOTHING` | The database decides whether a key is new, atomically. A retry gets the original back and no money moves. The same key with different details is refused. |
-| Balance check after the lock | The balance read under the lock cannot change before the transfer commits. |
+| Balance check after the lock | The balance read under the lock cannot change before the transfer commits. A refusal is saved under its key, so a delayed retry after a top-up gets the same refusal instead of sending money the user thought was never sent. |
 | Fraud rules inside the transaction | They read the sender's history while the sender is locked, so two fast transfers are judged one after the other and cannot both slip under the velocity rule. |
 | Two entries, one statement | Every posting is a balanced pair, so a transfer's entries always sum to zero. |
 
@@ -144,7 +144,7 @@ erDiagram
     transfers {
         uuid idempotency_key "UNIQUE"
         bigint amount_centavos "CHECK 1 to 5,000,000"
-        text status "completed, held or rejected"
+        text status "completed, held, rejected or refused"
     }
     ledger_entries {
         bigint amount_centavos "append-only"
