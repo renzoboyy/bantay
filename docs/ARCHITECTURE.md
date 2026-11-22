@@ -192,7 +192,7 @@ It runs in two phases because the rules read Postgres `now()` over 10-minute win
 1. **History.** About 300 accounts and 1,500 ordinary transfers between people and their 2-5 regular payees, each backdated to between 2 hours and 30 days ago right after it is created. Not labeled.
 2. **Recent.** Scenarios run in real time, no backdating. Each instance uses its own fresh accounts, so the windows of different instances never overlap. Every transfer here is labeled in `scenario_labels` (`scenario`, `is_fraud`, `split`).
 
-Each instance is `train` or `test` as a whole. The fraud scenarios use different shapes per split: for example a takeover drain is 6-8 sends of ₱2,000-₱8,000 in train and 9-12 sends of ₱500-₱2,000 in test, and a mule chain is 3 payments in train and 5 in test. Normal traffic includes false positives, such as a ₱45,000 rent payment the near-limit rule holds.
+Each instance is `train` or `test` as a whole. The fraud scenarios use different shapes per split: for example a takeover drain is 6-8 sends of ₱2,000-₱8,000 in train and 9-12 sends of ₱500-₱2,000 in test, and a mule chain is 3 payments in train and 5 in test. Normal traffic includes false positives, such as a ₱45,000 rent payment the near-limit rule holds. So the model cannot lean on "first payment to this receiver" alone, half the mule networks have paid each other before, and the test split's splitting goes to a payee the sender already knows.
 
 Limit: the model learns this generator, not real fraud. The held-out shapes only show whether it generalizes beyond the exact numbers it was trained on, not whether it would catch fraud nobody here imagined.
 

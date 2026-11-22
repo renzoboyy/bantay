@@ -115,20 +115,22 @@ The tests in [`tests/test_safeguards.py`](tests/test_safeguards.py) are worth re
 
 Every transfer gets a score from 0 to 100% and the three factors that raised it most, for example "First payment from this sender to this receiver". It runs in **shadow mode**: the score is shown on the case page and can reorder the queue, but only the rules hold a transfer. That is how a new model is usually introduced: measure it next to the rules before trusting it with money.
 
-**How it was measured.** [`scripts/generate.py`](scripts/generate.py) runs about 1,450 labeled transfers through the real ledger: ordinary traffic plus five fraud shapes (account takeover, splitting, mule chains, many victims paying one mule, a new account cashing out). The model trains on one variant of each shape and is tested on a different one it never saw: a mule chain of 3 hops in training and 5 in the test, 6 victims of ₱5,000–₱9,000 in training and 12 victims of ₱1,000–₱3,000 in the test.
+**How it was measured.** [`scripts/generate.py`](scripts/generate.py) runs about 1,700 labeled transfers through the real ledger: ordinary traffic plus five fraud shapes (account takeover, splitting, mule chains, many victims paying one mule, a new account cashing out). The model trains on one variant of each shape and is tested on a different one it never saw. A mule chain has 3 hops in training and 5 in the test. Fan-in has 6 victims of ₱5,000–₱9,000 in training and 12 victims of ₱1,000–₱3,000 in the test. Splitting goes to new receivers in training, but to a payee the sender has paid before in the test.
 
-| On the held-out test set (726 transfers, 55 of them fraud) | Model | Rules alone |
+| On the held-out test set (859 transfers, 57 of them fraud) | Model (v2-2026-11-22) | Rules alone |
 | --- | --- | --- |
 | Precision in the top 20, about what an analyst reviews in a day | 100% | |
-| Precision of everything held | | 36.5% |
-| Recall (frauds caught) | 65.5% at a score of 50% or more | 34.5% |
-| Frauds the model scored 50%+ that no rule fired on | 23 | |
+| Precision of everything held | | 21.2% |
+| Recall (frauds caught) | 50.9% at a score of 50% or more | 36.8% |
+| Frauds the model scored 50%+ that no rule fired on | 22 | |
 
 **What these numbers do not prove.**
 
 - **The model learned my generator.** Every row is synthetic, so the honest claim is narrower than "it catches fraud": it generalises from one shape of each scam to a different shape of the same scam.
-- **One feature does most of the work.** "First payment to this receiver" has by far the largest weight (5.7 after scaling, against 2.2 for amount). That is partly true of real scams, which nearly always pay someone new, and partly an artefact: the generator's ordinary customers mostly pay people they have paid before. On real traffic, with more legitimate new payees, precision would drop.
-- **Accuracy is not reported.** About 8% of rows are fraud, so a model that always says "not fraud" would score 92% and catch nothing.
+- **"First payment to this receiver" is still the strongest feature** (2.5 after scaling, against 1.1 for amount and 0.6 for pass-through). The first model leaned on it at 5.7, because the generator's ordinary customers rarely paid anyone new and every fraud did. Version 2 gives ordinary customers more new payees, makes half the mule networks pay people they have paid before, and sends the test's splitting to a known payee. The weight halved and recall fell from 65.5% to 50.9%: the lower number is the more honest one.
+- **One weight points the wrong way.** "Sends in the last 10 minutes" has a negative weight (-0.4), because the generator's ordinary customers also send in quick bursts. Real customers spread their payments out. Velocity stays a rule for that reason.
+- **Pass-through means passing on, not sending more.** The out/in feature is the share of what just arrived that is going straight out. Sending more than arrived counts as 0, because that is the sender's own money.
+- **Accuracy is not reported.** About 6% of rows are fraud, so a model that always says "not fraud" would score 94% and catch nothing.
 
 To retrain: `pip install -r requirements-dev.txt`, `python -m scripts.generate`, `python -m scripts.train`. That rewrites `app/model.json`, metrics included.
 
