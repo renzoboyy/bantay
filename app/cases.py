@@ -93,6 +93,14 @@ def act(conn, case_id, analyst_id, action, note):
             # Who may do what: once a case is escalated, the money decision belongs to a senior.
             if action in ("release", "reject") and analyst["role"] != "senior":
                 raise NotAllowed("Only a senior analyst can release or reject an escalated case.")
+            # Escalating exists to get a second person's view; a senior who escalates must not also approve it.
+            if action in ("release", "reject"):
+                escalator = cur.execute(
+                    "SELECT analyst_id FROM case_events WHERE case_id = %s AND action = 'escalate' ORDER BY id DESC LIMIT 1",
+                    (case_id,),
+                ).fetchone()
+                if escalator and escalator["analyst_id"] == analyst["id"]:
+                    raise NotAllowed("The analyst who escalated this case cannot also decide it.")
 
         if action == "release":
             ledger.settle(cur, case["transfer_id"], deliver=True)

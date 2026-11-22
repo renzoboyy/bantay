@@ -97,8 +97,8 @@ stateDiagram-v2
     open --> released: release
     open --> rejected: reject
     escalated --> escalated: hold (note only)
-    escalated --> released: release (senior only)
-    escalated --> rejected: reject (senior only)
+    escalated --> released: release (a different senior)
+    escalated --> rejected: reject (a different senior)
     released --> [*]
     rejected --> [*]
 ```
@@ -107,7 +107,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | hold | any analyst | none; logs "looked at it, keep holding" |
 | escalate | any analyst | none; hands the decision to a senior |
-| release | any analyst on an open case; senior only once escalated | suspense → receiver |
+| release | any analyst on an open case; once escalated, a senior other than the one who escalated it | suspense → receiver |
 | reject | same as release | suspense → sender |
 
 Every action needs a note. The status change, the money movement and the audit entry commit in one transaction. The case row is locked first, so two analysts acting at once are handled one after the other and the second is told the case is closed.
