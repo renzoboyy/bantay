@@ -2,11 +2,14 @@ import os
 from pathlib import Path
 
 import psycopg
+import psycopg.sql
 import pytest
 
 # Same credentials as docker-compose.yml and CI; tests use their own database so dev data is never touched.
 ADMIN_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay"
-TEST_URL = "postgresql://bantay:bantay_dev@localhost:5432/bantay_test"
+# Overridable so two test runs on one machine can each use their own database.
+TEST_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://bantay:bantay_dev@localhost:5432/bantay_test")
+TEST_DB = psycopg.conninfo.conninfo_to_dict(TEST_URL)["dbname"]
 os.environ["DATABASE_URL"] = TEST_URL  # the API under test must use the test database too
 SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding="utf-8")
 
@@ -14,8 +17,8 @@ SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding
 @pytest.fixture(scope="session", autouse=True)
 def test_database():
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
-        if not admin.execute("SELECT 1 FROM pg_database WHERE datname = 'bantay_test'").fetchone():
-            admin.execute("CREATE DATABASE bantay_test")
+        if not admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DB,)).fetchone():
+            admin.execute(psycopg.sql.SQL("CREATE DATABASE {}").format(psycopg.sql.Identifier(TEST_DB)))
 
 
 @pytest.fixture
