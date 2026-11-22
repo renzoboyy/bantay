@@ -5,6 +5,8 @@ Read-only plain SQL. Money is whole centavos; the 80% test is integer math, neve
 
 from psycopg.rows import dict_row
 
+from app.fraud import IN_OUT_MIN_CENTAVOS  # same "worth noticing" floor as the rapid in-and-out rule
+
 FAN_IN_MIN_SENDERS = 5
 FAN_IN_WINDOW = "1 hour"
 CHAIN_PASS_ON_NUM, CHAIN_PASS_ON_DEN = 4, 5  # the middle account passes on at least 4/5 (80%) of what it received
@@ -31,8 +33,12 @@ SELECT a.holder_name AS first, b.holder_name AS middle, c.holder_name AS last,
        tin.created_at AS in_at, tout.created_at AS out_at
   FROM transfers tin
   JOIN transfers tout ON tout.from_account_id = tin.to_account_id AND tout.id > tin.id
-                     AND tout.created_at <= tin.created_at + interval '{CHAIN_WINDOW}'
+                     AND tout.created_at BETWEEN tin.created_at AND tin.created_at + interval '{CHAIN_WINDOW}'
+                     -- Passed on: between 80% and all of what came in. Sending more than arrived is the
+                     -- account's own money, not a pass-through, and tiny amounts are everyday noise.
                      AND tout.amount_centavos * {CHAIN_PASS_ON_DEN} >= tin.amount_centavos * {CHAIN_PASS_ON_NUM}
+                     AND tout.amount_centavos <= tin.amount_centavos
+                     AND tin.amount_centavos >= {IN_OUT_MIN_CENTAVOS}
   JOIN accounts a ON a.id = tin.from_account_id AND a.kind = 'customer'
   JOIN accounts b ON b.id = tin.to_account_id AND b.kind = 'customer'
   JOIN accounts c ON c.id = tout.to_account_id AND c.kind = 'customer'
