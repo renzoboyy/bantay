@@ -9,7 +9,7 @@ docker compose up --build
 docker compose exec api python -m scripts.seed
 ```
 
-The second command gives you the same fresh data every time, so the demo always looks the same. Open http://localhost:3000 and http://localhost:8000/docs in two tabs. Set **Acting as** to *Andrea (analyst)*.
+The second command gives you the same fresh data every time, so the demo always looks the same. Open http://localhost:3000 and http://localhost:8000/docs in two tabs. Sign in with Andrea's token, `demo-andrea-token-0001`. All three demo tokens are in the README and `.env.example`; they are public on purpose, because the data is synthetic.
 
 ## The one-sentence pitch
 
@@ -30,7 +30,7 @@ Say: "This re-sends the identical request, like a phone retrying after losing si
 Say: "Every held transfer opens a case. The seed data includes one scenario per rule: an account drained in quick small transfers, a near-limit amount, a brand-new account moving ₱15,000, and a mule account that received ₱20,000 and passed ₱19,000 straight on." Hover a chip to show the reason.
 
 **5. Roles and the audit log (90 seconds).** Open the rapid in-and-out case. Write a note → **Escalate**.
-Say: "Every action needs a note, and it lands in the audit log with who and when. Now that it is escalated, look: Release and Reject are disabled for Andrea. Only a senior can decide an escalated case." Switch **Acting as** to *Sofia (senior)* → note → **Reject**.
+Say: "Every action needs a note, and it lands in the audit log with who and when. Now that it is escalated, look: Release and Reject are disabled for Andrea. Only a senior can decide an escalated case." **Sign out**, sign in with Sofia's token, `demo-sofia-token-0003` → note → **Reject**.
 Say: "Rejecting moved the money from suspense back to the sender, as another balanced pair of entries. The status change, the money movement and the log entry committed together. And the log is append-only: a database trigger refuses any update or delete."
 
 **6. The proof (60 seconds).** Show `tests/test_safeguards.py` or run `pytest -v`.
