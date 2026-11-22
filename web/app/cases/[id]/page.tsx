@@ -23,7 +23,7 @@ const PAST_TENSE: Record<string, string> = {
 
 export default function CasePage() {
   const { id } = useParams<{ id: string }>();
-  const analyst = useAnalyst();
+  const analyst = useAnalyst(); // the API decides who acts from the token; this only shapes the buttons
   const [found, setFound] = useState<Case | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [note, setNote] = useState("");
@@ -42,14 +42,12 @@ export default function CasePage() {
   }, [id, lastEvent]);
 
   async function act(action: string) {
-    if (!analyst) return;
     setBusy(true);
     setError("");
     try {
       setFound(
         await api<Case>(`/cases/${id}/actions`, {
           method: "POST",
-          headers: { "X-Analyst-Id": String(analyst.id) },
           body: JSON.stringify({ action, note }),
         }),
       );
@@ -136,7 +134,7 @@ export default function CasePage() {
                   (seniorOnly && (a.action === "release" || a.action === "reject")) ||
                   (found.status === "escalated" && a.action === "escalate");
                 return (
-                  <button key={a.action} className={a.action} title={a.hint} disabled={busy || !analyst || !note.trim() || blocked} onClick={() => act(a.action)}>
+                  <button key={a.action} className={a.action} title={a.hint} disabled={busy || !note.trim() || blocked} onClick={() => act(a.action)}>
                     {a.label}
                   </button>
                 );

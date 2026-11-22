@@ -23,12 +23,25 @@ export type Case = {
   events?: CaseEvent[];
 };
 
-/** Call the Bantay API. Throws an Error carrying the API's own message when the request is refused. */
+const TOKEN_KEY = "bantay.token";
+export const SIGNED_OUT = "bantay:signed-out";
+
+// sessionStorage, not localStorage: the token is forgotten when the tab closes.
+export const getToken = () => window.sessionStorage.getItem(TOKEN_KEY);
+export const setToken = (token: string) => window.sessionStorage.setItem(TOKEN_KEY, token);
+export function signOut() {
+  window.sessionStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event(SIGNED_OUT));
+}
+
+/** Call the Bantay API with the analyst's token. Throws an Error carrying the API's own message when the request is refused. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
   const res = await fetch(API_URL + path, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }), ...init?.headers },
   });
+  if (res.status === 401) signOut(); // the token is unknown or gone: back to the sign-in form
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new Error(typeof body?.detail === "string" ? body.detail : `Request failed (${res.status}).`);
