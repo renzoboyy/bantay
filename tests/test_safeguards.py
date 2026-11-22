@@ -119,3 +119,18 @@ def test_sending_to_yourself_is_rejected(conn, accounts):
     maria, _ = accounts
     with pytest.raises(ledger.InvalidTransfer):
         ledger.transfer(conn, uuid4(), maria, maria, 100)
+
+
+# --- Second person on escalated cases (R6) ---
+
+
+def test_escalating_analyst_cannot_decide_their_own_escalation(conn, accounts, analysts, held_case):
+    from app import cases
+
+    _, sofia = analysts
+    other = conn.execute("INSERT INTO analysts (name, role) VALUES ('Luis', 'senior') RETURNING id").fetchone()[0]
+    cases.act(conn, held_case, sofia, "escalate", "Needs a second pair of eyes.")
+    for action in ("release", "reject"):
+        with pytest.raises(cases.NotAllowed):
+            cases.act(conn, held_case, sofia, action, "Deciding my own escalation.")
+    assert cases.act(conn, held_case, other, "release", "Checked with the sender.")["status"] == "released"
