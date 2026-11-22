@@ -61,3 +61,47 @@ def test_committed_model_matches_the_feature_list():
     assert model["features"] == score.FEATURES
     assert len(model["coef"]) == len(model["mean"]) == len(model["scale"]) == len(score.FEATURES)
     assert model["version"].startswith("v")
+
+
+def send_over_api(maria, ben, amount):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": ben, "amount_centavos": amount}
+    return TestClient(app).post("/transfers", json=body)
+
+
+def test_a_transfer_is_scored_after_it_commits(conn, accounts):
+    maria, ben = accounts
+    r = send_over_api(maria, ben, 300000)
+    assert r.status_code == 201
+    row = conn.execute("SELECT score, factors, model_version FROM scores WHERE transfer_id = %s", (r.json()["id"],)).fetchone()
+    assert 0 <= row[0] <= 1
+    assert row[2] == score.load_model()["version"]
+    assert "First payment from this sender to this receiver" in [f["text"] for f in row[1]]
+    score.record(conn, r.json()["id"])  # scoring again saves nothing new
+    assert conn.execute("SELECT count(*) FROM scores").fetchone()[0] == 1
+
+
+def test_a_scoring_failure_never_fails_the_transfer(conn, accounts, monkeypatch):
+    maria, ben = accounts
+
+    def broken(*_):
+        raise RuntimeError("model file is corrupt")
+
+    monkeypatch.setattr(score, "record", broken)
+    r = send_over_api(maria, ben, 300000)
+    assert r.status_code == 201
+    assert r.json()["status"] == "completed"
+    assert conn.execute("SELECT count(*) FROM scores").fetchone()[0] == 0
+
+
+def test_scores_are_append_only(conn, accounts):
+    import psycopg
+    import pytest
+
+    maria, ben = accounts
+    score.record(conn, ledger.transfer(conn, uuid4(), maria, ben, 1000)["id"])
+    with pytest.raises(psycopg.errors.RaiseException):
+        conn.execute("UPDATE scores SET score = 0")

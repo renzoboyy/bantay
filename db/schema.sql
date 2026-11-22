@@ -100,6 +100,20 @@ CREATE TABLE case_events (
 
 CREATE INDEX ON case_events (case_id);
 
+-- The fraud score (R8), shadow mode: shown and ranked, never used to hold a transfer.
+-- One row per transfer per model version; a new model adds rows, it never rewrites what an older one said.
+CREATE TABLE scores (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    transfer_id   BIGINT NOT NULL REFERENCES transfers(id),
+    model_version TEXT NOT NULL,
+    score         REAL NOT NULL CHECK (score >= 0 AND score <= 1),
+    factors       JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (transfer_id, model_version)
+);
+
+CREATE INDEX ON scores (score DESC);
+
 -- History is never edited or deleted, even by a bug or a careless query. Corrections are new rows.
 CREATE FUNCTION forbid_change() RETURNS trigger AS $$
 BEGIN
@@ -110,6 +124,8 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER ledger_entries_append_only BEFORE UPDATE OR DELETE ON ledger_entries
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER case_events_append_only BEFORE UPDATE OR DELETE ON case_events
+    FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER scores_append_only BEFORE UPDATE OR DELETE ON scores
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
 INSERT INTO institutions (name, kind) VALUES ('Bantay', 'system');

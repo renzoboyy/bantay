@@ -40,11 +40,14 @@ def find(conn, status=None, case_id=None):
                s.holder_name AS sender, si.name AS sender_institution,
                r.holder_name AS receiver, ri.name AS receiver_institution,
                (SELECT json_agg(json_build_object('rule', rule, 'reason', reason) ORDER BY id)
-                  FROM fraud_flags WHERE transfer_id = t.id) AS flags
+                  FROM fraud_flags WHERE transfer_id = t.id) AS flags,
+               sc.score, sc.factors, sc.model_version
           FROM cases c
           JOIN transfers t ON t.id = c.transfer_id
           JOIN accounts s ON s.id = t.from_account_id JOIN institutions si ON si.id = s.institution_id
           JOIN accounts r ON r.id = t.to_account_id JOIN institutions ri ON ri.id = r.institution_id
+          LEFT JOIN LATERAL (SELECT score, factors, model_version FROM scores
+                              WHERE transfer_id = t.id ORDER BY id DESC LIMIT 1) sc ON true
          WHERE (%(status)s::text IS NULL OR c.status = %(status)s)
            AND (%(case_id)s::bigint IS NULL OR c.id = %(case_id)s)
          ORDER BY (c.status IN ('released', 'rejected')),

@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import psycopg
 
-from app import ledger
+from app import ledger, score
 from app.db import DEV_URL
 
 SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding="utf-8")
@@ -95,6 +95,12 @@ def main():
         ledger.fund(conn, ids["Mark E."], 6_000_000)
         for receiver in ("Bea O.", "Sam U.", "Kim W."):
             send(ids["Mark E."], ids[receiver], 39_000)
+
+        # Score every customer transfer, as the API would have, so the case pages and dashboard have scores.
+        for (transfer_id,) in conn.execute(
+            "SELECT t.id FROM transfers t JOIN accounts a ON a.id = t.from_account_id WHERE a.kind = 'customer' ORDER BY t.id"
+        ).fetchall():
+            score.record(conn, transfer_id)
 
         total, held = conn.execute("SELECT count(*), count(*) FILTER (WHERE status = 'held') FROM transfers").fetchone()
         print(f"Seeded {len(ids) + 1} accounts and {total} transfers, {held} of them held for review.")
