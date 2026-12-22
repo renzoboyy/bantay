@@ -27,7 +27,7 @@ flowchart LR
 Three rules shape the code:
 
 1. **Only `ledger.py` moves money.** Case actions call `ledger.settle()` and the seed calls `ledger.fund()`; nothing else writes ledger entries or balances.
-2. **The database is the last line of defence.** `CHECK (balance_centavos >= 0)`, `UNIQUE (idempotency_key)`, the amount limit and the append-only triggers hold even if the Python code has a bug.
+2. **The database is the last line of defence.** `CHECK (balance_centavos >= 0)`, `UNIQUE (idempotency_key)`, the amount limit, the zero-sum trigger and the append-only triggers hold even if the Python code has a bug.
 3. **Plain SQL, no ORM.** Transactions, locks and constraints stay visible in the code.
 
 ## What happens when Maria sends ₱5,000
@@ -72,7 +72,7 @@ sequenceDiagram
 | Claim the key with `ON CONFLICT DO NOTHING` | The database decides whether a key is new, atomically. A retry gets the original back and no money moves. The same key with different details is refused. |
 | Balance check after the lock | The balance read under the lock cannot change before the transfer commits. A refusal is saved under its key, so a delayed retry after a top-up gets the same refusal instead of sending money the user thought was never sent. |
 | Fraud rules inside the transaction | They read the sender's history while the sender is locked, so two fast transfers are judged one after the other and cannot both slip under the velocity rule. |
-| Two entries, one statement | Every posting is a balanced pair, so a transfer's entries always sum to zero. |
+| Two entries, one statement | Every posting is a balanced pair, so a transfer's entries always sum to zero. The database checks it again at commit and refuses anything else. |
 
 ## Holding money: the suspense account
 
@@ -232,7 +232,6 @@ Marked in the code as `shortcut:` comments.
 
 - **Demo tokens are fixed and public.** The three analyst tokens are in the README and `.env.example` on purpose, because the data is synthetic. There is no expiry, rotation, rate limiting or per-user sign-up; real use would need all of them, and an identity provider.
 - **No connection pool.** One connection per request.
-- **Zero-sum is enforced by code and tests, not by the database.** `ledger.py` is the only writer; a constraint trigger would be the next step if that changed.
 - **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.
 - **Cases have no deadline.** The queue lists unresolved cases oldest first and shows how long each has waited; nothing is released or rejected automatically.
 - **Summaries are regenerated on every view.**

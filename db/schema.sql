@@ -39,7 +39,7 @@ CREATE TABLE transfers (
 
 -- Entries come in balanced pairs (−amount one account, +amount another); every transfer's entries sum to 0.
 -- A completed transfer has one pair. A held one has a pair into suspense, then a second pair out of it.
--- shortcut: zero-sum is enforced by the ledger code and a test, not the DB; add a constraint trigger if a second writer ever appears.
+-- The trigger zero_sum, below, refuses to commit anything else.
 CREATE TABLE ledger_entries (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     transfer_id     BIGINT NOT NULL REFERENCES transfers(id),
@@ -127,6 +127,20 @@ CREATE TRIGGER case_events_append_only BEFORE UPDATE OR DELETE ON case_events
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER scores_append_only BEFORE UPDATE OR DELETE ON scores
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- Double-entry, enforced at commit: a transfer whose entries do not sum to zero cannot be saved, whoever writes it.
+-- Deferred, because a pair may be written one row at a time and is only expected to balance once both are in.
+CREATE FUNCTION check_zero_sum() RETURNS trigger AS $$
+BEGIN
+    IF (SELECT sum(amount_centavos) FROM ledger_entries WHERE transfer_id = NEW.transfer_id) <> 0 THEN
+        RAISE EXCEPTION 'entries of transfer % do not sum to zero', NEW.transfer_id USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END
+$$ LANGUAGE plpgsql;
+
+CREATE CONSTRAINT TRIGGER zero_sum AFTER INSERT ON ledger_entries
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_zero_sum();
 
 INSERT INTO institutions (name, kind) VALUES ('Bantay', 'system');
 INSERT INTO accounts (institution_id, holder_name, kind)
