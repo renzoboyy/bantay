@@ -11,7 +11,10 @@ const AnalystContext = createContext<Analyst | null>(null);
 export const useAnalyst = () => useContext(AnalystContext);
 
 const NAV = [
-  { href: "/", label: "Case queue" },
+  { href: "/", label: "Cases", also: "/cases" },
+  { href: "/transfers", label: "Transfers" },
+  { href: "/accounts", label: "Accounts" },
+  { href: "/dashboard", label: "Patterns", seniorOnly: true },
   { href: "/send", label: "Send money" },
 ];
 
@@ -19,7 +22,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [analyst, setAnalyst] = useState<Analyst | null>(null);
   const [checking, setChecking] = useState(true);
-  const [offline, setOffline] = useState(false);
   const [token, setDraft] = useState("");
   const [error, setError] = useState("");
 
@@ -32,7 +34,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       // A 401 here clears the stored token itself (see api()).
       api<Analyst>("/me")
         .then(setAnalyst)
-        .catch(() => {})
+        .catch((e) => setError(e.message))
         .finally(() => setChecking(false));
     }
     return () => window.removeEventListener(SIGNED_OUT, out);
@@ -46,61 +48,71 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       setAnalyst(await api<Analyst>("/me"));
       setDraft("");
     } catch (err) {
-      // A refused token is already cleared by api(); anything else is the API being unreachable.
       setError((err as Error).message);
-      if (err instanceof TypeError) setOffline(true);
     }
   }
 
+  if (checking) return <main className="entry" aria-busy="true" />;
+
+  if (!analyst)
+    return (
+      <main className="entry">
+        <form onSubmit={signIn}>
+          <h1>Bantay</h1>
+          <p>Fraud monitoring for a simulated instant-transfer system.</p>
+          <label htmlFor="token">Analyst token</label>
+          <input
+            id="token"
+            type="password"
+            required
+            autoComplete="off"
+            value={token}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-describedby="token-hint"
+          />
+          <button className="primary">Sign in</button>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <p id="token-hint" className="hint">
+            The demo tokens are listed in the README. They are public because everyone and every peso here is invented.
+          </p>
+        </form>
+      </main>
+    );
+
+  const isCurrent = (item: (typeof NAV)[number]) =>
+    pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/")) || (!!item.also && pathname.startsWith(item.also));
+
   return (
     <AnalystContext.Provider value={analyst}>
-      <header className="topbar">
-        <Link href="/" className="brand">
-          Bantay
-        </Link>
-        {analyst && (
-          <>
-            <nav>
-              {[...NAV, ...(analyst.role === "senior" ? [{ href: "/dashboard", label: "Dashboard" }] : [])].map((item) => (
-                <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            <div className="acting">
-              Signed in as {analyst.name}
-              <button onClick={signOut}>Sign out</button>
-            </div>
-          </>
-        )}
-      </header>
-      <p className="notice">Synthetic data only. No real money, accounts or people.</p>
-      <main>
-        {offline ? (
-          <p className="error" role="alert">
-            Cannot reach the Bantay API. Start it, then reload this page.
-          </p>
-        ) : checking ? (
-          <p className="empty">Loading…</p>
-        ) : analyst ? (
-          children
-        ) : (
-          <form className="card" onSubmit={signIn}>
-            <h1>Sign in</h1>
-            <label htmlFor="token">Analyst token</label>
-            <input id="token" type="password" required autoComplete="off" value={token} onChange={(e) => setDraft(e.target.value)} />
-            <p className="hint">The demo tokens are public on purpose, because the data is synthetic. They are listed in the README.</p>
-            <div className="actions">
-              <button className="release">Sign in</button>
-            </div>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-          </form>
-        )}
-      </main>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <div className="app">
+        <header className="rail">
+          <Link href="/" className="brand">
+            Bantay
+          </Link>
+          <nav aria-label="Main">
+            {NAV.filter((item) => !item.seniorOnly || analyst.role === "senior").map((item) => (
+              <Link key={item.href} href={item.href} aria-current={isCurrent(item) ? "page" : undefined}>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <p className="notice">Synthetic data. No real money or people.</p>
+          <div className="who">
+            <span>{analyst.name}</span>
+            <button onClick={signOut}>Sign out</button>
+          </div>
+        </header>
+        <div id="content" className="content" tabIndex={-1}>
+          {children}
+        </div>
+      </div>
     </AnalystContext.Provider>
   );
 }
