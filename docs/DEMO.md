@@ -67,16 +67,16 @@ Floats cannot represent most decimal amounts exactly: 19.99 × 100 is 1998.99999
 If the money stayed with the sender they could spend it while the case is open, and a later release would fail. Moving it keeps double-entry intact at every moment: the entries always sum to zero.
 
 **Why rules and not machine learning?**
-Rules are explainable and repeatable: the analyst sees exactly why. An ML score is planned next, as a second signal with top-factor explanations, and with the honest caveat that it would be trained on synthetic data.
+Rules are explainable and repeatable: the analyst sees exactly why. There is also a machine-learning score, but it runs beside the rules and never holds anything. It names the factors behind each score, and it was trained on synthetic data, so I treat its numbers with care.
 
 **Why not use an LLM to detect fraud?**
 A hold decision must be the same for the same input and explainable afterwards, and transfer data includes text a fraudster controls. So the language model is limited to drafting a case summary for the analyst: off by default, reads only facts already on the page, never acts, and falls back to a template.
 
 **How do you know who took an action?**
-In this demo, from a header, with no login. That is the biggest shortcut and it is marked in the code. A real system needs authentication, and the role check would move to the verified identity.
+From the sign-in token. Each analyst has one, the database keeps only its hash, and every endpoint except the health check needs it. The tokens are fixed and public because the data is invented. A real system would use an identity provider with expiry and a second factor.
 
 **What would you do next?**
-Real authentication, the ML score, the supervisor dashboard across institutions, a connection pool, and a public deployment.
+An identity provider, a separate database role that cannot remove the triggers, a connection pool, and a second person on large releases. The threat model lists what is not defended yet.
 
 **What was the hardest bug?**
 The deadlock above. The lesson was that locks you did not ask for (from foreign keys) still count.

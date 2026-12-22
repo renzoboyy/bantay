@@ -67,8 +67,10 @@ To start again from fresh data: `docker compose exec api python -m scripts.seed`
 | Fraud score | [`app/score.py`](app/score.py) | Six features, a logistic regression from [`app/model.json`](app/model.json), the top three factors behind each score |
 | Training | [`scripts/generate.py`](scripts/generate.py), [`scripts/train.py`](scripts/train.py) | Labeled synthetic data through the real ledger, then training and evaluation on unseen fraud shapes |
 | Cases | [`app/cases.py`](app/cases.py) | Hold, escalate, release, reject. Role rules and the audit log |
+| Lookup | [`app/lookup.py`](app/lookup.py) | An account's history, and transfer search |
+| Dashboard | [`app/dashboard.py`](app/dashboard.py) | Patterns across transfers, for seniors |
 | Case summary | [`app/summary.py`](app/summary.py) | A short summary of a case. A template by default; optionally drafted by a language model |
-| API | [`app/main.py`](app/main.py) | FastAPI endpoints over the three modules above |
+| API | [`app/main.py`](app/main.py) | FastAPI endpoints over the modules above, and sign-in |
 | Database | [`db/schema.sql`](db/schema.sql) | PostgreSQL tables, constraints and append-only triggers |
 | Web UI | [`web/`](web) | Next.js: case queue, case page, send money |
 | Seed data | [`scripts/seed.py`](scripts/seed.py) | Invented accounts, traffic and fraud scenarios |
@@ -77,16 +79,15 @@ The design in one paragraph: the database enforces what it can (no negative bala
 
 ## Documentation
 
+[`docs/README.md`](docs/README.md) lists every document by stage: analysis, requirements, design, data dictionary, API, threat model, tests, operations. Good places to start:
+
 | Document | What is in it |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | One-page spec: purpose, core flow, requirements R1–R8, scope |
-| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | Each requirement with its acceptance criteria and the tests that prove it |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Diagrams: components, the transfer step by step, case states, data model |
-| [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | The build steps and the design decisions made up front |
-| [`DECISIONS.md`](DECISIONS.md) | Decision log: what was built, why, what was rejected |
-| [`GLOSSARY.md`](GLOSSARY.md) | InstaPay, PESONet, idempotency, double-entry in my own words |
-| [`docs/DEMO.md`](docs/DEMO.md) | A five-minute demo script and likely questions with answers |
-| [`docs/DEPLOY.md`](docs/DEPLOY.md) | How to put it online on free hosting |
+| [System analysis](docs/SYSTEM_ANALYSIS.md) | The problem, the users, data flow and use cases |
+| [Architecture and design](docs/ARCHITECTURE.md) | How it is put together, with diagrams |
+| [Threat model](docs/THREAT_MODEL.md) | What could be attacked, what stops it, and what does not |
+| [Test plan and results](docs/TEST_PLAN.md) | What is tested, and whether the tests notice a fault |
+| [Decisions](DECISIONS.md) | What was chosen, and what was rejected |
 
 ## Develop and test
 
@@ -147,4 +148,4 @@ The model only reads facts already shown on the case page and its text is only d
 
 ## Status
 
-Phases 1–4 are built: ledger, five fraud rules, case management with analyst sign-in, web UI, the shadow-mode fraud score (R8) and the supervisor dashboard (R7). Still to come: a written threat model and a public deployment, planned for after January 3.
+Requirements R1 to R9 are built and tested. A redesigned interface is in progress, including pages for accounts and transfer search, which exist only in the API so far. Bantay runs locally; there is no public deployment.

@@ -1,28 +1,45 @@
-# Architecture
+# Architecture and design
+
+How Bantay is put together, and why. The problem it solves is in [SYSTEM_ANALYSIS.md](SYSTEM_ANALYSIS.md); every column is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
+
+There is no class diagram, because there are almost no classes: the code is functions over plain SQL. The component diagram and the module table do that job.
 
 ## Components
 
 ```mermaid
 flowchart LR
     subgraph Browser
-        UI["Web UI (Next.js)<br/>case queue · case page · send money"]
+        UI["Web UI (Next.js)<br/>queue, case, accounts, transfers,<br/>send money, dashboard"]
     end
     subgraph API["API (FastAPI)"]
+        M["main.py<br/>endpoints, sign-in"]
         L["ledger.py<br/>moves money"]
         F["fraud.py<br/>five rules"]
-        C["cases.py<br/>analyst actions + audit log"]
-        S["summary.py<br/>case summary"]
+        C["cases.py<br/>actions, audit log"]
+        SC["score.py<br/>advisory score"]
+        LK["lookup.py<br/>accounts, search"]
+        DB1["dashboard.py<br/>patterns"]
+        SU["summary.py<br/>case summary"]
     end
-    DB[("PostgreSQL<br/>constraints · row locks · triggers")]
+    DB[("PostgreSQL<br/>constraints, row locks, triggers")]
     LLM["Language model API<br/>(optional, off by default)"]
 
-    UI -- "JSON over HTTP" --> API
-    L --> F
-    L --> C
-    C --> L
-    L & F & C --> DB
-    S -. "case facts only" .-> LLM
+    UI -- "JSON over HTTP, token" --> M
+    M --> L & C & SC & LK & DB1 & SU
+    L -- "judge" --> F
+    L -- "open case" --> C
+    C -- "settle" --> L
+    L & F & C & SC & LK & DB1 --> DB
+    SU -. "case facts only" .-> LLM
 ```
+
+| Module | Writes | Reads |
+| --- | --- | --- |
+| `ledger.py` | transfers, ledger entries, balances, fraud flags | accounts |
+| `fraud.py` | nothing | the sender's recent transfers |
+| `cases.py` | cases, audit log | everything about one case |
+| `score.py` | scores | six features of one transfer |
+| `lookup.py`, `dashboard.py`, `summary.py` | nothing | what they show |
 
 Three rules shape the code:
 
@@ -42,7 +59,7 @@ sequenceDiagram
 
     App->>API: POST /transfers (idempotency key, from, to, amount)
     API->>API: amount above ₱0 and at most ₱50,000? different accounts?
-    rect rgb(240, 240, 235)
+    rect rgba(128, 128, 128, 0.15)
     note over API,DB: one transaction
     API->>DB: lock both account rows, lowest id first (SELECT ... FOR UPDATE)
     API->>DB: insert transfer ... ON CONFLICT (key) DO NOTHING
@@ -73,6 +90,42 @@ sequenceDiagram
 | Balance check after the lock | The balance read under the lock cannot change before the transfer commits. A refusal is saved under its key, so a delayed retry after a top-up gets the same refusal instead of sending money the user thought was never sent. |
 | Fraud rules inside the transaction | They read the sender's history while the sender is locked, so two fast transfers are judged one after the other and cannot both slip under the velocity rule. |
 | Two entries, one statement | Every posting is a balanced pair, so a transfer's entries always sum to zero. The database checks it again at commit and refuses anything else. |
+
+### A retry
+
+The phone loses signal after sending, so the app sends the same request again.
+
+```mermaid
+sequenceDiagram
+    participant App as Maria's app
+    participant API
+    participant DB as PostgreSQL
+
+    App->>API: POST /transfers, key K
+    API->>DB: transfer 147 saved under K, committed
+    API--xApp: the reply is lost
+    App->>API: POST /transfers, key K again
+    API->>DB: insert with key K
+    DB-->>API: K is taken, nothing inserted
+    API->>DB: read the transfer saved under K
+    API-->>App: transfer 147, same as before
+```
+
+If both requests arrive at the same moment, the second waits for the account locks, then finds the key taken.
+
+## Transfer states
+
+```mermaid
+stateDiagram-v2
+    [*] --> completed: no rule fires
+    [*] --> held: a rule fires
+    [*] --> refused: not enough balance
+    held --> completed: case released
+    held --> rejected: case rejected
+    completed --> [*]
+    rejected --> [*]
+    refused --> [*]
+```
 
 ## Holding money: the suspense account
 
@@ -110,6 +163,49 @@ stateDiagram-v2
 | release | any analyst on an open case; once escalated, a senior other than the one who escalated it | suspense → receiver |
 | reject | same as release | suspense → sender |
 
+### Deciding a case
+
+```mermaid
+sequenceDiagram
+    participant S as Sofia (senior)
+    participant API
+    participant DB as PostgreSQL
+
+    S->>API: POST /cases/5/actions, release, note
+    API->>DB: whose token is this?
+    DB-->>API: Sofia, senior
+    rect rgba(128, 128, 128, 0.15)
+    note over API,DB: one transaction
+    API->>DB: lock case 5
+    API->>API: still undecided? senior? not the one who escalated it?
+    API->>DB: lock the receiver, then post suspense −19,000 and receiver +19,000
+    API->>DB: transfer completed, case released, audit entry
+    end
+    API-->>S: the updated case
+```
+
+### Signing in
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst
+    participant UI as Web UI
+    participant API
+    participant DB as PostgreSQL
+
+    A->>UI: paste token
+    UI->>API: GET /me with the token
+    API->>DB: find the analyst with SHA-256(token)
+    alt found
+        DB-->>API: name and role
+        API-->>UI: 200
+        UI->>UI: keep the token until the tab closes
+    else not found
+        API-->>UI: 401
+        UI-->>A: sign-in form with the reason
+    end
+```
+
 ### Who is acting
 
 Each analyst has one token, sent as `Authorization: Bearer <token>`. The database holds only its SHA-256 hash (`analysts.token_hash`), and a FastAPI dependency looks the analyst up from it. A missing or unknown token is a 401 on every endpoint except `GET /health`, reads included. A test walks the API's own list of endpoints, so a new one cannot be left open by accident. The analyst id used for the role check and the audit log always comes from the token, never from the request body or a header the caller chooses.
@@ -137,36 +233,78 @@ erDiagram
     institutions ||--o{ accounts : has
     accounts ||--o{ transfers : sends
     accounts ||--o{ transfers : receives
-    transfers ||--|{ ledger_entries : "posts (pairs)"
-    accounts ||--o{ ledger_entries : affects
-    transfers ||--o{ fraud_flags : "flagged by"
-    transfers ||--o| cases : "opens (if held)"
-    cases ||--|{ case_events : "audit log"
-    transfers ||--o{ scores : "scored by (one per model version)"
-    analysts ||--o{ case_events : acts
+    transfers ||--o{ ledger_entries : "posts in pairs"
+    accounts ||--o{ ledger_entries : "is affected by"
+    transfers ||--o{ fraud_flags : "is flagged by"
+    transfers ||--o| cases : "opens if held"
+    cases ||--|{ case_events : "is logged in"
+    analysts |o--o{ case_events : "acts in"
+    transfers ||--o{ scores : "is scored by"
 
+    institutions {
+        bigint id PK
+        text name UK
+        text kind "bank, ewallet, system"
+    }
     accounts {
-        bigint balance_centavos "CHECK >= 0"
-        text kind "customer, suspense or funding"
+        bigint id PK
+        bigint institution_id FK
+        text holder_name
+        text kind "customer, suspense, funding"
+        bigint balance_centavos "at least 0, except funding"
+        timestamptz created_at
     }
     transfers {
-        uuid idempotency_key "UNIQUE"
-        bigint amount_centavos "CHECK 1 to 5,000,000"
-        text status "completed, held, rejected or refused"
+        bigint id PK
+        uuid idempotency_key UK
+        bigint from_account_id FK
+        bigint to_account_id FK
+        bigint amount_centavos "1 to 5,000,000"
+        text status "completed, held, rejected, refused"
+        timestamptz created_at
     }
     ledger_entries {
-        bigint amount_centavos "append-only"
+        bigint id PK
+        bigint transfer_id FK
+        bigint account_id FK
+        bigint amount_centavos "not 0, sums to 0 per transfer"
+        timestamptz created_at
     }
-    cases {
-        text status "open, escalated, released or rejected"
-    }
-    case_events {
-        text action "append-only"
-        text note
+    fraud_flags {
+        bigint id PK
+        bigint transfer_id FK
+        text rule
+        text reason
+        timestamptz created_at
     }
     analysts {
-        text role "analyst or senior"
-        text token_hash "SHA-256 of the bearer token"
+        bigint id PK
+        text name UK
+        text role "analyst, senior"
+        text token_hash UK
+    }
+    cases {
+        bigint id PK
+        bigint transfer_id FK, UK
+        text status "open, escalated, released, rejected"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    case_events {
+        bigint id PK
+        bigint case_id FK
+        bigint analyst_id FK "empty for the system"
+        text action
+        text note
+        timestamptz created_at
+    }
+    scores {
+        bigint id PK
+        bigint transfer_id FK
+        text model_version
+        real score "0 to 1"
+        jsonb factors
+        timestamptz created_at
     }
 ```
 
@@ -177,7 +315,7 @@ Money is always whole centavos in `BIGINT` (₱1.00 = 100). There are no floats 
 | Place | Decision | Why |
 | --- | --- | --- |
 | Moving money | Never | Must be exact and repeatable. A constraint and a transaction give that; a model does not. |
-| Deciding to hold a transfer | Never | The decision must be explainable and identical for identical inputs. Rules are; so is the simple ML score planned for Phase 4. A model can also be steered by text it reads, and transfer data contains text that fraudsters control. |
+| Deciding to hold a transfer | Never | The decision must be explainable and identical for identical inputs. Rules are; so is the simple score. A model can also be steered by text it reads, and transfer data contains text that fraudsters control. |
 | Releasing or rejecting | Never | A person is accountable for that decision, and the audit log records which person. |
 | Summarising a case for the analyst | Optional | It only restates facts already on the page, a wrong sentence is cheap to spot, and the template is always there as a fallback. |
 
@@ -225,6 +363,30 @@ A logistic regression over six features gives every transfer a score between 0 a
 - **Watchlist:** completed transfers with the highest latest fraud score. Completed transfers are final, so it has no actions.
 
 Fan-in lives here and not in the real-time rules because a transfer locks only its sender and receiver rows. Judging one transfer against every other sender to the same receiver would mean reading rows the transfer does not hold locks on, and the pattern spans institutions, which is what R7 is for. A supervisor sees it after the fact, and the fan-in count is also one of the score's features.
+
+## Looking things up
+
+`lookup.py` answers "what does this person normally do?" It is read-only. The name search uses `strpos` and not `LIKE`, so a typed `%` is an ordinary character. A day in a date filter is a day in Manila, wherever the server runs. An account's history includes its opening balance, so the list adds up to the balance shown; a search leaves opening balances out.
+
+## Deployment
+
+```mermaid
+flowchart TB
+    subgraph PC["One computer"]
+        BR["Browser"]
+        subgraph DC["Docker Compose"]
+            WEB["web<br/>Node 24, Next.js<br/>127.0.0.1:3000"]
+            API["api<br/>Python 3.14, Uvicorn<br/>127.0.0.1:8000"]
+            DB[("db<br/>PostgreSQL 16<br/>127.0.0.1:5432")]
+            V[["pgdata volume"]]
+        end
+    end
+    BR -- "pages" --> WEB
+    BR -- "data" --> API
+    API --> DB --> V
+```
+
+The browser talks to the API directly; the web container only serves the pages. On first start the API fills an empty database with seed data. Every port is published to this computer only. GitHub Actions runs the tests and the production build on each pull request.
 
 ## Known limits
 

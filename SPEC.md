@@ -1,6 +1,6 @@
 # Bantay spec
 
-One-page spec. Approved 2026-11-12, updated 2026-11-22 with the Phase 4 decisions.
+One-page spec. Approved 2026-11-12, updated 2026-11-22 with the Phase 4 decisions and 2026-12-22 with account lookup (R9).
 
 ## Purpose
 
@@ -30,6 +30,7 @@ Maria sends ₱5,000 to Ben.
 | R6 | Case queue: signed-in analysts review, hold, release or escalate, oldest first, with a full audit log | 2–4 |
 | R7 | Supervisor dashboard for seniors: fan-in receivers, mule chains, held amounts by institution pair, watchlist | 4 |
 | R8 | ML score with top-factor explanations, in shadow mode (it never holds a transfer) | 4 |
+| R9 | Look up an account's balance, transfers and cases, and search transfers by person, status, amount and date | 5 |
 
 ## Rules and assumptions
 
@@ -54,7 +55,7 @@ Each item is cut because it's either impossible without a real bank partner or a
 
 - Automated tests for R1–R4, including a concurrency test for R3
 - CI runs the tests on every push
-- A stranger can run it locally from the README. The live link comes after Jan 3.
+- A stranger can run it locally from the README
 - Every safeguard has a test in `tests/test_safeguards.py` (or the case tests) that fails without it
 
 ## Answered questions
