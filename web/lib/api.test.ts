@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { age, peso, scorePct, toCentavos } from "./api.ts";
+import { age, effect, peso, scorePct, toCentavos, when } from "./api.ts";
+import type { TransferRow } from "./api.ts";
 
 test("toCentavos parses peso amounts into whole centavos", () => {
   assert.equal(toCentavos("5000"), 500000);
@@ -32,4 +33,22 @@ test("age shows how long a case has waited", () => {
 test("scorePct shows a whole percentage, or a dash when unscored", () => {
   assert.equal(scorePct(0.876), "88%");
   assert.equal(scorePct(null), "—");
+});
+
+test("when shows Manila time, and the year only when it differs", () => {
+  const now = Date.parse("2026-12-22T01:00:00Z"); // 09:00 in Manila
+  assert.equal(when("2026-12-21T17:30:00Z", now), "Today 01:30"); // still the 21st in UTC
+  assert.equal(when("2026-12-19T01:41:00Z", now), "Dec 19, 09:41");
+  assert.equal(when("2025-12-19T01:41:00Z", now), "Dec 19, 2025, 09:41");
+});
+
+test("effect says what a transfer did to one account", () => {
+  const t = (status: string, sender_kind = "customer") => ({ status, sender_kind, sender_id: 1, receiver_id: 2 }) as TransferRow;
+  assert.deepEqual(effect(t("completed"), 1), { label: "Sent", sign: -1 });
+  assert.deepEqual(effect(t("completed"), 2), { label: "Received", sign: 1 });
+  assert.deepEqual(effect(t("held"), 1), { label: "Held", sign: -1 }); // it has already left the sender
+  assert.deepEqual(effect(t("held"), 2), { label: "Held", sign: 0 }); // and has not reached the receiver
+  assert.deepEqual(effect(t("rejected"), 1), { label: "Returned", sign: 0 });
+  assert.deepEqual(effect(t("refused"), 1), { label: "Refused", sign: 0 });
+  assert.deepEqual(effect(t("completed", "funding"), 2), { label: "Opening balance", sign: 1 });
 });
