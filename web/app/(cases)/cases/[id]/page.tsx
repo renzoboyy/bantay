@@ -41,6 +41,8 @@ function CaseView({ id }: { id: string }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const headRef = useRef<HTMLHeadingElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   useTitle(`Case ${id}`);
 
@@ -62,6 +64,9 @@ function CaseView({ id }: { id: string }) {
     try {
       setUpdated(await api<Case>(`/cases/${id}/actions`, { method: "POST", body: JSON.stringify({ action, note }) }));
       setNote("");
+      setSaved(action === "hold");
+      // The pressed button is about to disappear, and on a phone the window it moves is above the fold.
+      if (action !== "hold") headRef.current?.focus();
       queue.reload();
       sender.reload();
     } catch (e) {
@@ -98,7 +103,9 @@ function CaseView({ id }: { id: string }) {
         Back to the queue
       </Link>
       <header className="case-head">
-        <h1>{peso(found.amount_centavos)}</h1>
+        <h1 ref={headRef} tabIndex={-1}>
+          {peso(found.amount_centavos)}
+        </h1>
         <p aria-live="polite">
           Case {found.id}, {found.status}. {closed ? `Decided ${at(found.updated_at)}.` : `Held for ${age(found.created_at)}.`}
         </p>
@@ -139,12 +146,15 @@ function CaseView({ id }: { id: string }) {
             <>
               <h2>Decide</h2>
               <label htmlFor="note">Note, saved to the audit log</label>
-              <textarea id="note" ref={noteRef} rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you checked, and why" aria-describedby={error ? "act-error" : undefined} />
+              <textarea id="note" ref={noteRef} rows={4} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); setSaved(false); }} placeholder="What you checked, and why" aria-describedby={error ? "act-error" : undefined} />
               {error && (
                 <p id="act-error" className="error" role="alert">
                   {error}
                 </p>
               )}
+              <p role="status" className="hint">
+                {saved && "Note saved to the audit log."}
+              </p>
               {blocked ? (
                 <p className="hint">{blocked}</p>
               ) : (

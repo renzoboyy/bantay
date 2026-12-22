@@ -20,9 +20,10 @@
   --tint: #d3e4dd;
   --shell-base: #cddfd9;
   --shell-lead: #8fb0a5;
-  --shell-light: #ffffffd9;
-  --shell-blush: #f1d9cf99;
-  --shell-deep: #a9c8bf80;
+  --shell-light: #ffffff80;
+  --shell-pearl: #ffffff80;
+  --shell-blush: #f1d9cfb3;
+  --shell-deep: #a9c8bf73;
   --settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -45,11 +46,12 @@
     --return: #f0967f;
     --focus: #7fd0b6;
     --tint: #24413a;
-    --shell-base: #35564c;
-    --shell-lead: #1d3d34;
-    --shell-light: #cfe8df73;
-    --shell-blush: #d9a08c40;
-    --shell-deep: #1f423880;
+    --shell-base: #2c4a41;
+    --shell-lead: #17332b;
+    --shell-light: #cfe8df33;
+    --shell-pearl: #cfe8df26;
+    --shell-blush: #d9a08c33;
+    --shell-deep: #1a382f80;
   }
 }
 
@@ -224,7 +226,10 @@ label :is(input, select) {
 }
 
 .error {
-  color: var(--return);
+  width: fit-content;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
   font-weight: 600;
 }
 
@@ -259,20 +264,21 @@ label :is(input, select) {
   top: 0.5rem;
 }
 
-/* The shell itself: small square panes, each catching the light, held in thin leads. */
+/* The shell itself: flat panes in thin leads. Each conic layer tints one pane of a repeating group, and one light falls across them all. */
 .shell,
 .entry {
   background-color: var(--shell-base);
   background-image:
     linear-gradient(90deg, var(--shell-lead) 2px, transparent 2px), linear-gradient(var(--shell-lead) 2px, transparent 2px),
-    radial-gradient(70% 60% at 28% 24%, var(--shell-light), transparent), radial-gradient(60% 55% at 82% 78%, var(--shell-blush), transparent),
-    radial-gradient(90% 80% at 60% 100%, var(--shell-deep), transparent);
+    linear-gradient(115deg, var(--shell-light), transparent 70%), conic-gradient(at 33.33% 50%, transparent 75%, var(--shell-pearl) 0),
+    conic-gradient(at 20% 33.33%, transparent 75%, var(--shell-blush) 0), conic-gradient(at 50% 20%, transparent 75%, var(--shell-deep) 0);
   background-size:
     var(--across) var(--down),
     var(--across) var(--down),
-    var(--across) var(--down),
+    100% 100%,
     calc(var(--across) * 3) calc(var(--down) * 2),
-    calc(var(--across) * 2) calc(var(--down) * 3);
+    calc(var(--across) * 5) calc(var(--down) * 3),
+    calc(var(--across) * 2) calc(var(--down) * 5);
 }
 
 /* Sign-in: the window is shut, and one opening lets you in. */
@@ -539,6 +545,10 @@ label :is(input, select) {
   background: var(--opening);
 }
 
+.decide [role="status"]:empty {
+  margin-top: -0.5rem; /* takes back its grid gap; it stays rendered so its first message is announced */
+}
+
 .evidence {
   grid-column: 1;
   grid-row: 1;
@@ -634,7 +644,7 @@ section > h2 {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--shell-base) 28%, transparent 58%);
+  background: linear-gradient(var(--shell-base) 46%, transparent 62%);
 }
 
 .money {
@@ -781,8 +791,7 @@ tfoot td {
   font-weight: 600;
 }
 
-.status.rejected,
-.status.refused {
+.status.rejected {
   color: var(--return);
 }
 
@@ -853,6 +862,15 @@ tfoot td {
     padding: 0.5rem 0.4375rem;
     font-size: 0.875rem;
     white-space: nowrap;
+  }
+
+  /* The scrolling row would clip a ring drawn outside the tab. */
+  .rail nav a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .rail nav a[aria-current]:focus-visible {
+    outline-color: var(--focus);
   }
 
   .cases {
