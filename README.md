@@ -13,11 +13,11 @@ When Maria sends ₱5,000 to Ben, Bantay:
 5. **logs every analyst action** in an audit log that cannot be edited, and
 6. **scores every transfer** with a small model that explains its top factors, in shadow mode: it ranks, it never holds.
 
-![Case queue](docs/img/case-queue.jpg)
+![A held case: the money waits in suspense between sender and receiver](docs/img/case-page.jpg)
 
-| Case page | Send money |
+| After a rejection, the money is back with the sender | Dark mode |
 | --- | --- |
-| ![Case page](docs/img/case-page.jpg) | ![Send money](docs/img/send-money.jpg) |
+| ![A rejected case](docs/img/case-rejected.jpg) | ![The case page in dark mode](docs/img/case-dark.jpg) |
 
 ## Run it
 
@@ -31,7 +31,7 @@ docker compose up --build
 
 Then open:
 
-- **http://localhost:3000** the web UI (case queue, case pages, send money)
+- **http://localhost:3000** the web UI
 - **http://localhost:8000/docs** the API, with a page to try every endpoint
 
 **Sign in** with one of these demo analyst tokens (also in [`.env.example`](.env.example)). They are public on purpose: the data is synthetic, so there is nothing to protect.
@@ -55,7 +55,7 @@ To start again from fresh data: `docker compose exec api python -m scripts.seed`
 | Press **Retry the same request** | Idempotency: same transfer number, balances do not move again |
 | **Send money:** ₱60,000 | Refused: over the limit |
 | Send ₱100 from the same sender six times quickly | The sixth is held by the velocity rule |
-| **Case queue:** signed in as Andrea, open a case, write a note, **Escalate** | The case moves to Escalated; Release and Reject are now disabled for Andrea |
+| **Cases:** signed in as Andrea, open a case, write a note, **Escalate** | The case moves to Escalated; Release and Reject are no longer offered to Andrea |
 | **Sign out**, sign in with Sofia's token, then **Release** | The money reaches the receiver and the audit log shows who did what and why |
 
 ## How it works
@@ -68,11 +68,11 @@ To start again from fresh data: `docker compose exec api python -m scripts.seed`
 | Training | [`scripts/generate.py`](scripts/generate.py), [`scripts/train.py`](scripts/train.py) | Labeled synthetic data through the real ledger, then training and evaluation on unseen fraud shapes |
 | Cases | [`app/cases.py`](app/cases.py) | Hold, escalate, release, reject. Role rules and the audit log |
 | Lookup | [`app/lookup.py`](app/lookup.py) | An account's history, and transfer search |
-| Dashboard | [`app/dashboard.py`](app/dashboard.py) | Patterns across transfers, for seniors |
+| Patterns | [`app/dashboard.py`](app/dashboard.py) | Patterns across transfers, for seniors |
 | Case summary | [`app/summary.py`](app/summary.py) | A short summary of a case. A template by default; optionally drafted by a language model |
 | API | [`app/main.py`](app/main.py) | FastAPI endpoints over the modules above, and sign-in |
 | Database | [`db/schema.sql`](db/schema.sql) | PostgreSQL tables, constraints and append-only triggers |
-| Web UI | [`web/`](web) | Next.js: case queue, case page, send money |
+| Web UI | [`web/`](web) | Next.js: cases, transfers, accounts, patterns, send money |
 | Seed data | [`scripts/seed.py`](scripts/seed.py) | Invented accounts, traffic and fraud scenarios |
 
 The design in one paragraph: the database enforces what it can (no negative balances, unique idempotency keys, append-only history), and the transfer function does the rest inside one transaction. It locks both account rows in a fixed order, claims the idempotency key, checks the balance, runs the fraud rules, and posts a balanced pair of ledger entries. A flagged transfer's money goes to a suspense account instead of the receiver, and a case is opened. An analyst's decision later moves it on or back with another balanced pair.
@@ -83,6 +83,7 @@ The design in one paragraph: the database enforces what it can (no negative bala
 
 | Document | What is in it |
 | --- | --- |
+| [User manual](docs/USER_MANUAL.md) | How an analyst or a senior works in it |
 | [System analysis](docs/SYSTEM_ANALYSIS.md) | The problem, the users, data flow and use cases |
 | [Architecture and design](docs/ARCHITECTURE.md) | How it is put together, with diagrams |
 | [Threat model](docs/THREAT_MODEL.md) | What could be attacked, what stops it, and what does not |
@@ -104,7 +105,7 @@ uvicorn app.main:app --reload           # API on http://localhost:8000
 ```bash
 cd web
 npm install
-npm test                                # peso parsing tests
+npm test                                # money, time and label tests
 npm run dev                             # UI on http://localhost:3000
 ```
 
@@ -148,4 +149,4 @@ The model only reads facts already shown on the case page and its text is only d
 
 ## Status
 
-Requirements R1 to R9 are built and tested. A redesigned interface is in progress, including pages for accounts and transfer search, which exist only in the API so far. Bantay runs locally; there is no public deployment.
+Requirements R1 to R9 are built and tested. Bantay runs locally; there is no public deployment.

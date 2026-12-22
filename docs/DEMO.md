@@ -26,14 +26,14 @@ Say: "This one is held. The amount is within 10% of the ₱50,000 limit, which i
 **3. Idempotency (30 seconds).** Press **Retry the same request**.
 Say: "This re-sends the identical request, like a phone retrying after losing signal. Same transfer number, balances unchanged. The request carries an idempotency key, and the database refuses to create a second transfer for the same key."
 
-**4. The case queue (45 seconds).** Case queue.
-Say: "Every held transfer opens a case. The seed data includes one scenario per rule: an account drained in quick small transfers, a near-limit amount, a brand-new account moving ₱15,000, and a mule account that received ₱20,000 and passed ₱19,000 straight on." Hover a chip to show the reason.
+**4. The case queue (45 seconds).** Open Cases.
+Say: "Every held transfer opens a case. The seed data includes one scenario per rule: an account drained in quick small transfers, a near-limit amount, a brand-new account moving ₱15,000, and a mule account that received ₱20,000 and passed ₱19,000 straight on." Open one: the window shows where the money is now, and the reason is under it.
 
 **5. Roles and the audit log (90 seconds).** Open the rapid in-and-out case. Write a note → **Escalate**.
-Say: "Every action needs a note, and it lands in the audit log with who and when. Now that it is escalated, look: Release and Reject are disabled for Andrea. Only a senior can decide an escalated case." **Sign out**, sign in with Sofia's token, `demo-sofia-token-0003` → note → **Reject**.
-Say: "Rejecting moved the money from suspense back to the sender, as another balanced pair of entries. The status change, the money movement and the log entry committed together. And the log is append-only: a database trigger refuses any update or delete."
+Say: "Every action needs a note, and it lands in the audit log with who and when. Now that it is escalated, look: Release and Reject are gone for Andrea. Only a senior can decide an escalated case." **Sign out**, sign in with Sofia's token, `demo-sofia-token-0003` → note → **Reject**.
+Say: "Watch the window: rejecting moved the money from suspense back to the sender, as another balanced pair of entries. The status change, the money movement and the log entry committed together. And the log is append-only: a database trigger refuses any update or delete."
 
-**5b. The supervisor dashboard (optional, 30 seconds).** Still signed in as Sofia, open Dashboard (analysts do not see it).
+**5b. Patterns (optional, 30 seconds).** Still signed in as Sofia, open Patterns (analysts do not see it).
 Say: "These are patterns across many transfers: many people paying one account, money passed straight on, held money by institution pair, and a read-only watchlist of the highest-scoring completed transfers."
 
 **6. The proof (60 seconds).** Show `tests/test_safeguards.py` or run `pytest -v`.

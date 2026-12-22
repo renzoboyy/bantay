@@ -119,4 +119,4 @@ What Bantay must do, what "done" means for each point, and where to find the pro
 | N6 | Easy to run | One command, with only Docker installed | [README](../README.md#run-it) |
 | N7 | Tested | Every safeguard has a test that fails without it; tests run on every pull request | [TEST_PLAN.md](TEST_PLAN.md#do-the-tests-notice) |
 | N8 | Private | Invented data only | `scripts/seed.py` |
-| N9 | Usable | Works on a desktop and a phone, by keyboard, in light and dark | Not yet shown. It comes with the redesigned interface |
+| N9 | Usable | Works on a desktop and a phone, by keyboard, in light and dark | Checked by hand on each screen. The list is in [TEST_PLAN.md](TEST_PLAN.md#manual-checks) |
