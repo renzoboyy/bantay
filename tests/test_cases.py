@@ -77,6 +77,15 @@ def test_escalated_case_can_only_be_decided_by_a_senior(conn, accounts, analysts
     assert cases.act(conn, held_case, sofia, "release", "Reviewed, genuine.")["status"] == "released"
 
 
+def test_an_analyst_cannot_decide_a_case_someone_else_escalated(conn, accounts, analysts, held_case):
+    """Safeguard: fails if the role check is removed. Here the second-person rule would let Andrea through."""
+    andrea, sofia = analysts
+    cases.act(conn, held_case, sofia, "escalate", "Second look, please.")
+    for action in ("release", "reject"):
+        with pytest.raises(cases.NotAllowed):
+            cases.act(conn, held_case, andrea, action, "Trying anyway.")
+
+
 def test_closed_case_cannot_be_acted_on_again(conn, accounts, analysts, held_case):
     _, ben = accounts
     andrea, sofia = analysts
