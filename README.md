@@ -150,3 +150,7 @@ The model only reads facts already shown on the case page and its text is only d
 ## Status
 
 Requirements R1 to R9 are built and tested. Bantay runs locally; there is no public deployment.
+
+## License
+
+[MIT](LICENSE)
