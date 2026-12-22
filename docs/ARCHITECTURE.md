@@ -112,7 +112,7 @@ stateDiagram-v2
 
 ### Who is acting
 
-Each analyst has one token, sent as `Authorization: Bearer <token>`. The database holds only its SHA-256 hash (`analysts.token_hash`), and a FastAPI dependency looks the analyst up from it. A missing or unknown token is a 401, on every `/cases...` endpoint (reads too), on `/analysts` and on `GET /me`. The analyst id used for the role check and the audit log always comes from the token, never from the request body or a header the caller chooses.
+Each analyst has one token, sent as `Authorization: Bearer <token>`. The database holds only its SHA-256 hash (`analysts.token_hash`), and a FastAPI dependency looks the analyst up from it. A missing or unknown token is a 401 on every endpoint except `GET /health`, reads included. A test walks the API's own list of endpoints, so a new one cannot be left open by accident. The analyst id used for the role check and the audit log always comes from the token, never from the request body or a header the caller chooses.
 
 A fast hash is enough because the tokens are long and random; slow password hashing exists for low-entropy human passwords. Rejected: bcrypt (solves a problem long random tokens do not have), JWT (needs signing keys and expiry for no gain with three fixed analysts) and OAuth (an identity provider for a demo).
 

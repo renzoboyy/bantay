@@ -49,17 +49,17 @@ def test_same_key_at_the_same_time_pays_once(conn, accounts):
     assert balance(conn, maria) == 900000
 
 
-def test_same_key_with_different_details_is_refused(conn, accounts):
+def test_same_key_with_different_details_is_refused(conn, accounts, analysts):
     maria, ben = accounts
     key = uuid4()
     ledger.transfer(conn, key, maria, ben, 500000)
     with pytest.raises(ledger.IdempotencyConflict):
         ledger.transfer(conn, key, maria, ben, 100)
     body = {"idempotency_key": str(key), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 100}
-    assert client.post("/transfers", json=body).status_code == 409
+    assert client.post("/transfers", json=body, headers=bearer(ANDREA_TOKEN)).status_code == 409
 
 
-def test_refused_send_stays_refused_on_retry(conn, accounts):
+def test_refused_send_stays_refused_on_retry(conn, accounts, analysts):
     maria, ben = accounts
     key = uuid4()
     with pytest.raises(ledger.InsufficientFunds):
@@ -69,7 +69,7 @@ def test_refused_send_stays_refused_on_retry(conn, accounts):
     with pytest.raises(ledger.InsufficientFunds):
         ledger.transfer(conn, key, maria, ben, 2000000)
     body = {"idempotency_key": str(key), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 2000000}
-    assert client.post("/transfers", json=body).status_code == 422
+    assert client.post("/transfers", json=body, headers=bearer(ANDREA_TOKEN)).status_code == 422
     assert balance(conn, maria) == 5000000
     # A new send has a new key and goes through.
     assert ledger.transfer(conn, uuid4(), maria, ben, 2000000)["status"] == "completed"
@@ -107,12 +107,12 @@ def test_opposite_transfers_do_not_deadlock(conn, accounts):
 
 
 @pytest.mark.parametrize("amount", [0, -100, 5000001])
-def test_amount_outside_limit_is_rejected(conn, accounts, amount):
+def test_amount_outside_limit_is_rejected(conn, accounts, analysts, amount):
     maria, ben = accounts
     with pytest.raises(ledger.InvalidTransfer):
         ledger.transfer(conn, uuid4(), maria, ben, amount)
     body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": ben, "amount_centavos": amount}
-    assert client.post("/transfers", json=body).status_code == 422
+    assert client.post("/transfers", json=body, headers=bearer(ANDREA_TOKEN)).status_code == 422
 
 
 def test_exactly_the_limit_is_accepted(conn, accounts):
@@ -143,14 +143,20 @@ def test_escalating_analyst_cannot_decide_their_own_escalation(conn, accounts, a
     assert cases.act(conn, held_case, other, "release", "Checked with the sender.")["status"] == "released"
 
 
-PROTECTED = ["/me", "/analysts", "/cases", "/cases/1", "/cases/1/summary"]
+# Read from the API itself, so an endpoint added later is covered without anyone remembering to list it.
+PROTECTED = [
+    (method, path.replace("{case_id}", "1").replace("{transfer_id}", "1").replace("{account_id}", "1"))
+    for path, methods in app.openapi()["paths"].items()
+    for method in methods
+    if path != "/health"
+]
 
 
-@pytest.mark.parametrize("path", PROTECTED)
-def test_missing_or_wrong_token_gets_401(conn, analysts, held_case, path):
-    assert client.get(path).status_code == 401
-    assert client.get(path, headers=bearer("not-a-real-token-0000000")).status_code == 401
-    assert client.get(path, headers={"Authorization": ANDREA_TOKEN}).status_code == 401  # not the Bearer scheme
+@pytest.mark.parametrize("method,path", PROTECTED)
+def test_missing_or_wrong_token_gets_401(conn, analysts, held_case, method, path):
+    assert client.request(method, path).status_code == 401
+    assert client.request(method, path, headers=bearer("not-a-real-token-0000000")).status_code == 401
+    assert client.request(method, path, headers={"Authorization": ANDREA_TOKEN}).status_code == 401  # not the Bearer scheme
 
 
 def test_acting_on_a_case_needs_a_known_token(conn, analysts, held_case):
