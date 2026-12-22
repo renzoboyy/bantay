@@ -46,7 +46,7 @@ On December 22, 2026:
 | Training data | `tests/test_generate.py` | 1 passed |
 | Case summary | `tests/test_summary.py` | 5 passed |
 | **All API tests** | | **94 passed, 0 failed** |
-| Web logic | `web/lib/api.test.ts` | 5 passed |
+| Web logic | `web/lib/api.test.ts` | 7 passed |
 | Web build | | Succeeded |
 
 ## Do the tests notice?
@@ -86,7 +86,22 @@ This is one short run on one laptop, among 2,000 accounts. It shows the locking 
 
 ## Manual checks
 
-The screens are being redesigned. Their checks will be recorded here when that is done.
+Done on 2026-12-22 in a Chromium browser, against the production build and the seed data.
+
+| Check | Result |
+| --- | --- |
+| Every screen at 1440 px wide, and the case page at 1024 px | Nothing cut off or overlapping |
+| Queue, case, transfer search and send money at 375 px wide | The page does not scroll sideways, and amounts stay in view |
+| Light and dark | Both follow the system setting |
+| Wrong token | Refused with a message |
+| An action without a note | Refused, and the cursor moves to the note |
+| Reject a case | The window shows the money back with the sender, the case leaves the queue, and the entries shown add up to ₱0.00 |
+| Send ₱48,000, then retry the same request | Held with its reasons. The retry gives the same transfer number and moves nothing |
+| Patterns, signed in as an analyst | Not in the menu, and the address says only a senior can see it |
+| A case that does not exist | Says so, with a way back |
+| Tab key | The focused control has a visible outline |
+| A reply lost after the server saved the transfer, then Send again | The same transfer number comes back. No second payment |
+| Release a case at 375 px wide | Focus moves to the amount, and the window is in view as the money moves |
 
 ## Not tested
 

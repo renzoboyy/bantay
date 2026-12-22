@@ -1,6 +1,6 @@
 # Build plan
 
-How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R9) are in `SPEC.md`. Phases 1–4 are done. Phase 5, at the end, is in progress.
+How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R9) are in `SPEC.md`. All five phases are done.
 
 ## Phases 1–3 steps
 
