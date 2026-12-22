@@ -1,4 +1,4 @@
-"""One test per safeguard. Each fails if its safeguard is removed from app/ledger.py."""
+"""One test per safeguard. Each fails if its safeguard is removed from app/ledger.py or db/schema.sql."""
 
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -101,6 +101,22 @@ def test_opposite_transfers_do_not_deadlock(conn, accounts):
     assert in_threads(8, back_and_forth) == [None] * 8
     assert conn.execute("SELECT sum(balance_centavos) FROM accounts WHERE kind <> 'funding'").fetchone()[0] == 2000000
     assert conn.execute("SELECT sum(amount_centavos) FROM ledger_entries").fetchone()[0] == 0
+
+
+# --- Zero-sum, enforced by the database (R1) ---
+
+
+def test_database_refuses_entries_that_do_not_sum_to_zero(conn, accounts):
+    maria, ben = accounts
+    transfer_id = ledger.transfer(conn, uuid4(), maria, ben, 100)["id"]
+    one = "INSERT INTO ledger_entries (transfer_id, account_id, amount_centavos) VALUES (%s, %s, %s)"
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(one, (transfer_id, ben, 500))
+    # Judged at commit, so a pair written one row at a time is fine.
+    with conn.transaction():
+        conn.execute(one, (transfer_id, maria, -500))
+        conn.execute(one, (transfer_id, ben, 500))
+    assert conn.execute("SELECT count(*) FROM ledger_entries WHERE transfer_id = %s", (transfer_id,)).fetchone()[0] == 4
 
 
 # --- Amount limit (R4) ---
