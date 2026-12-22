@@ -31,14 +31,14 @@ def open_case(cur, transfer_id):
     cur.execute("INSERT INTO case_events (case_id, action, note) VALUES (%s, 'open', 'Held automatically by fraud rules.')", (case_id,))
 
 
-def find(conn, status=None, case_id=None):
+def find(conn, status=None, case_id=None, account_id=None):
     """Cases with who sent what to whom and why it was held: unresolved ones oldest first, then resolved ones newest first."""
     return conn.cursor(row_factory=dict_row).execute(
         """
         SELECT c.id, c.status, c.created_at, c.updated_at,
                t.id AS transfer_id, t.amount_centavos, t.status AS transfer_status,
-               s.holder_name AS sender, si.name AS sender_institution,
-               r.holder_name AS receiver, ri.name AS receiver_institution,
+               s.id AS sender_id, s.holder_name AS sender, si.name AS sender_institution,
+               r.id AS receiver_id, r.holder_name AS receiver, ri.name AS receiver_institution,
                (SELECT json_agg(json_build_object('rule', rule, 'reason', reason) ORDER BY id)
                   FROM fraud_flags WHERE transfer_id = t.id) AS flags,
                sc.score, sc.factors, sc.model_version
@@ -50,18 +50,19 @@ def find(conn, status=None, case_id=None):
                               WHERE transfer_id = t.id ORDER BY id DESC LIMIT 1) sc ON true
          WHERE (%(status)s::text IS NULL OR c.status = %(status)s)
            AND (%(case_id)s::bigint IS NULL OR c.id = %(case_id)s)
+           AND (%(account_id)s::bigint IS NULL OR %(account_id)s IN (s.id, r.id))
          ORDER BY (c.status IN ('released', 'rejected')),
                   CASE WHEN c.status IN ('released', 'rejected') THEN NULL ELSE c.created_at END ASC,
                   c.created_at DESC, c.id DESC
          -- shortcut: first 200 only, add paging when the queue outgrows one screen
          LIMIT 200
         """,
-        {"status": status, "case_id": case_id},
+        {"status": status, "case_id": case_id, "account_id": account_id},
     ).fetchall()
 
 
 def detail(conn, case_id):
-    """One case with its full audit log, oldest event first."""
+    """One case with its full audit log and ledger entries, oldest first."""
     found = find(conn, case_id=case_id)
     if not found:
         raise CaseNotFound("Case not found.")
@@ -70,7 +71,13 @@ def detail(conn, case_id):
         " FROM case_events e LEFT JOIN analysts a ON a.id = e.analyst_id WHERE e.case_id = %s ORDER BY e.id",
         (case_id,),
     ).fetchall()
-    return {**found[0], "events": events}
+    # Where the money has been: every posting behind this transfer, so the page can show the ledger and not only a status.
+    entries = conn.cursor(row_factory=dict_row).execute(
+        "SELECT e.id, e.amount_centavos, e.created_at, a.id AS account_id, a.holder_name, a.kind"
+        " FROM ledger_entries e JOIN accounts a ON a.id = e.account_id WHERE e.transfer_id = %s ORDER BY e.id",
+        (found[0]["transfer_id"],),
+    ).fetchall()
+    return {**found[0], "events": events, "entries": entries}
 
 
 def act(conn, case_id, analyst_id, action, note):
