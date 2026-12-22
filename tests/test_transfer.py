@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import ledger
 from app.main import app
-from tests.conftest import balance
+from tests.conftest import ANDREA_TOKEN, balance, bearer
 
 client = TestClient(app)
 
@@ -64,17 +64,17 @@ def test_insufficient_funds_is_saved_as_refused_and_moves_no_money(conn, account
     assert_ledger_balances(conn)
 
 
-def test_api_transfer(conn, accounts):
+def test_api_transfer(conn, accounts, analysts):
     maria, ben = accounts
     body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 500000}
-    r = client.post("/transfers", json=body)
+    r = client.post("/transfers", json=body, headers=bearer(ANDREA_TOKEN))
     assert r.status_code == 201
     assert r.json()["amount_centavos"] == 500000
     assert client.get("/health").json() == {"status": "ok"}
-    assert {a["holder_name"]: a["balance_centavos"] for a in client.get("/accounts").json()} == {"Maria": 500000, "Ben": 1500000}
+    assert {a["holder_name"]: a["balance_centavos"] for a in client.get("/accounts", headers=bearer(ANDREA_TOKEN)).json()} == {"Maria": 500000, "Ben": 1500000}
 
 
-def test_api_unknown_account_is_404(conn, accounts):
+def test_api_unknown_account_is_404(conn, accounts, analysts):
     maria, _ = accounts
     body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": 999999, "amount_centavos": 100}
-    assert client.post("/transfers", json=body).status_code == 404
+    assert client.post("/transfers", json=body, headers=bearer(ANDREA_TOKEN)).status_code == 404

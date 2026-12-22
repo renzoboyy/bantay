@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app import ledger
 from app.main import app
-from tests.conftest import balance, fund_to
+from tests.conftest import ANDREA_TOKEN, balance, bearer, fund_to
 from tests.test_transfer import assert_ledger_balances
 
 client = TestClient(app)
@@ -107,15 +107,15 @@ def test_retrying_a_held_transfer_returns_it_without_holding_more(conn, accounts
     assert suspense_balance(conn) == 4800000
 
 
-def test_api_shows_status_and_reasons(conn, accounts):
+def test_api_shows_status_and_reasons(conn, accounts, analysts):
     maria, ben = accounts
     fund_to(conn, maria, 5000000)
     body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": ben, "amount_centavos": 4800000}
-    created = client.post("/transfers", json=body).json()
+    created = client.post("/transfers", json=body, headers=bearer(ANDREA_TOKEN)).json()
     assert created["status"] == "held"
-    fetched = client.get(f"/transfers/{created['id']}").json()
+    fetched = client.get(f"/transfers/{created['id']}", headers=bearer(ANDREA_TOKEN)).json()
     assert fetched["flags"][0]["rule"] == "near_limit"
-    assert client.get("/transfers/999999").status_code == 404
+    assert client.get("/transfers/999999", headers=bearer(ANDREA_TOKEN)).status_code == 404
 
 
 def test_seed_data_is_consistent(conn):

@@ -4,8 +4,9 @@ import os
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Path
+from fastapi import Depends, FastAPI, HTTPException, Path
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app import cases, dashboard, ledger, score, summary
@@ -37,12 +38,15 @@ class CaseAction(BaseModel):
     note: str = Field(max_length=2000)
 
 
-def current_analyst(authorization: str | None = Header(default=None), conn=Depends(get_conn)):
+# auto_error off: a missing token gets the same 401 and message as a wrong one, below.
+Bearer = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False, description="A demo analyst token from the README."))]
+
+
+def current_analyst(bearer: Bearer, conn=Depends(get_conn)):
     """The signed-in analyst, from `Authorization: Bearer <token>`. Missing or unknown token: 401."""
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() == "bearer" and token:
+    if bearer:
         found = conn.execute(
-            "SELECT id, name, role FROM analysts WHERE token_hash = %s", (hashlib.sha256(token.encode()).hexdigest(),)
+            "SELECT id, name, role FROM analysts WHERE token_hash = %s", (hashlib.sha256(bearer.credentials.encode()).hexdigest(),)
         ).fetchone()
         if found:
             return found
@@ -59,7 +63,7 @@ def health(conn=Depends(get_conn)):
 
 
 @app.get("/accounts")
-def list_accounts(conn=Depends(get_conn)):
+def list_accounts(_: Analyst, conn=Depends(get_conn)):
     return conn.execute(
         "SELECT a.id, a.holder_name, a.balance_centavos, i.name AS institution"
         " FROM accounts a JOIN institutions i ON i.id = a.institution_id WHERE a.kind = 'customer' ORDER BY a.id"
@@ -67,7 +71,7 @@ def list_accounts(conn=Depends(get_conn)):
 
 
 @app.get("/transfers/{transfer_id}")
-def read_transfer(transfer_id: Id, conn=Depends(get_conn)):
+def read_transfer(_: Analyst, transfer_id: Id, conn=Depends(get_conn)):
     found = ledger.get_transfer(conn, transfer_id)
     if found is None:
         raise HTTPException(404, "Transfer not found.")
@@ -75,7 +79,7 @@ def read_transfer(transfer_id: Id, conn=Depends(get_conn)):
 
 
 @app.post("/transfers", status_code=201)
-def create_transfer(req: TransferRequest, conn=Depends(get_conn)):
+def create_transfer(_: Analyst, req: TransferRequest, conn=Depends(get_conn)):
     try:
         t = ledger.transfer(conn, req.idempotency_key, req.from_account_id, req.to_account_id, req.amount_centavos)
     except ledger.AccountNotFound as e:

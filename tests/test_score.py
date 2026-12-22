@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from app import ledger, score
-from tests.conftest import fund_to
+from tests.conftest import ANDREA_TOKEN, bearer, fund_to
 
 
 def other_account(conn, institution_id, name):
@@ -76,10 +76,10 @@ def send_over_api(maria, ben, amount):
     from app.main import app
 
     body = {"idempotency_key": str(uuid4()), "from_account_id": maria, "to_account_id": ben, "amount_centavos": amount}
-    return TestClient(app).post("/transfers", json=body)
+    return TestClient(app).post("/transfers", json=body, headers=bearer(ANDREA_TOKEN))
 
 
-def test_a_transfer_is_scored_after_it_commits(conn, accounts):
+def test_a_transfer_is_scored_after_it_commits(conn, accounts, analysts):
     maria, ben = accounts
     r = send_over_api(maria, ben, 300000)
     assert r.status_code == 201
@@ -91,7 +91,7 @@ def test_a_transfer_is_scored_after_it_commits(conn, accounts):
     assert conn.execute("SELECT count(*) FROM scores").fetchone()[0] == 1
 
 
-def test_a_scoring_failure_never_fails_the_transfer(conn, accounts, monkeypatch):
+def test_a_scoring_failure_never_fails_the_transfer(conn, accounts, analysts, monkeypatch):
     maria, ben = accounts
 
     def broken(*_):
