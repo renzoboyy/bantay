@@ -28,7 +28,8 @@ HAVING count(DISTINCT t.from_account_id) >= {FAN_IN_MIN_SENDERS}
 """
 
 MULE_CHAINS = f"""
-SELECT a.holder_name AS first, b.holder_name AS middle, c.holder_name AS last,
+SELECT a.id AS first_id, a.holder_name AS first, b.id AS middle_id, b.holder_name AS middle,
+       c.id AS last_id, c.holder_name AS last,
        tin.amount_centavos AS in_centavos, tout.amount_centavos AS out_centavos,
        tin.created_at AS in_at, tout.created_at AS out_at
   FROM transfers tin
@@ -60,7 +61,8 @@ SELECT si.name AS sender_institution, ri.name AS receiver_institution,
 
 # Completed transfers are final, so this list has no actions. Latest score of each transfer.
 WATCHLIST = f"""
-SELECT t.id AS transfer_id, t.amount_centavos, t.created_at, s.holder_name AS sender, r.holder_name AS receiver,
+SELECT t.id AS transfer_id, t.amount_centavos, t.created_at,
+       s.id AS sender_id, s.holder_name AS sender, r.id AS receiver_id, r.holder_name AS receiver,
        sc.score, sc.factors
   FROM transfers t
   JOIN accounts s ON s.id = t.from_account_id AND s.kind = 'customer'
