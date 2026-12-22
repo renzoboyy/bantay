@@ -47,7 +47,7 @@ Then add the live link to the README's first screen and to the resume.
 
 ## Before making it public
 
-- **Anyone with the link can act as any analyst**, because there is no login. That is fine for synthetic data, but say it on the page, and reset the data now and then: `python -m scripts.seed` with `DATABASE_URL` pointing at the hosted database.
+- **Anyone with the link can act as any analyst**, because the demo tokens are public. That is fine for synthetic data, but say it on the page, and reset the data now and then: `python -m scripts.seed` with `DATABASE_URL` pointing at the hosted database.
 - **Leave the language-model summary off** (`BANTAY_LLM_SUMMARY` unset) on a public deployment. With it on, every visitor's page view would spend from your API key.
 - **Never commit a connection string or API key.** `.env` is already in `.gitignore`.
 

@@ -1,6 +1,6 @@
 # Build plan
 
-How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R8) are in `SPEC.md`. Phases 1–3 are done; Phase 4 and the fixes from the 2026-11-22 review are at the end.
+How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R9) are in `SPEC.md`. Phases 1–4 are done. Phase 5, at the end, is in progress.
 
 ## Phases 1–3 steps
 
@@ -47,13 +47,24 @@ Steps 2–7 must be merged by Jan 3. Steps 9–13 may run past it. Every new saf
 | 5 | Second person on escalated cases | R6 | The analyst who escalated a case cannot release or reject it; open cases still need only one analyst |
 | 6 | Case aging | R6 | The queue lists oldest first with each case's age; nothing is decided automatically |
 | 7 | Analyst tokens | R6 | One demo token per analyst, stored hashed in `analysts`, sent as `Authorization: Bearer`; bad token gets 401; `X-Analyst-Id` is gone; web sign-in form keeps the token in sessionStorage; plain demo tokens listed in `.env.example` and the README |
-| 8 | Threat model (written by me) | Quality bar | `docs/THREAT_MODEL.md` lists attackers, what each can do, which safeguard and test stops them, and what is not defended |
+| 8 | Threat model | Quality bar | `docs/THREAT_MODEL.md` lists attackers, what each can do, which safeguard and test stops them, and what is not defended |
 | 9 | Scenario generator + `bantay_train` | R8 | A generator sends labelled normal and fraud scenarios through the real `ledger.transfer` into a separate `bantay_train` database |
 | 10 | Feature SQL, training, model file | R8 | Six features come from the same SQL the API uses; an offline scikit-learn script (dev-only) trains logistic regression and writes a versioned coefficients JSON to the repo |
 | 11 | Shadow scores | R8 | Each transfer is scored after commit in its own transaction into an append-only `scores` table (score, top 3 factors, model version); a scoring failure never fails the transfer; the case page shows the factors |
 | 12 | Supervisor dashboard | R7 | Seniors see fan-in receivers, mule chains A→B→C, held amounts by institution pair, and a read-only watchlist of completed high-score transfers |
 | 13 | Model metrics in the README | R8 | Precision in the top 20 per day, recall, and frauds ranked high that no rule fired on, measured on held-out scenario variants; no accuracy figure |
 
-**Defense checkpoints.** A study pack after steps 2–7. A grilling on the threat model before step 8 merges. A mock defense after Phase 4.
-
 **ML score stays in shadow mode.** It ranks and explains but never holds a transfer; the rules make the decision. Serving is plain Python reading the coefficients file, so scikit-learn is never a runtime dependency.
+
+## Phase 5: completion (decided 2026-12-22)
+
+| # | Step | Covers | Done when |
+| --- | --- | --- | --- |
+| 14 | Sign-in on every endpoint | N3 | Everything except the health check answers 401 without a token |
+| 15 | Zero-sum in the database | R1 | A transfer whose entries do not balance cannot be committed |
+| 16 | Account lookup and transfer search | R9 | An analyst can see what a person normally does before deciding |
+| 17 | Threat model fixes | N3, N4 | The gaps found while writing it are closed or listed |
+| 18 | New interface | N9 | Every screen redesigned, with pages for accounts and transfers |
+| 19 | Full documentation | All | One document per stage, indexed in [README.md](README.md) |
+
+Set aside: customer logins, notifications, disputes, exported reports. The reasons are in [SYSTEM_ANALYSIS.md](SYSTEM_ANALYSIS.md#6-scope).

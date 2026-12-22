@@ -1,0 +1,96 @@
+# Test plan and results
+
+## Approach
+
+Most of the risk in Bantay is in money moving at the same moment, so most tests run against a real PostgreSQL database and not a stand-in. A stand-in would have no locks to test.
+
+| Level | What | Tool |
+| --- | --- | --- |
+| Database | Constraints and triggers, by writing to the tables directly | pytest |
+| Function | Transfers, rules, cases, score, lookup | pytest |
+| Concurrency | Many threads, each with its own connection | pytest |
+| API | Status codes, sign-in, roles | pytest with FastAPI's test client |
+| Web logic | Turning typed amounts into centavos | Node's test runner |
+| Web build | Types and production build | `next build` |
+| Screens | Each screen by hand | A browser, desktop and phone size |
+
+The API tests use their own database, `bantay_test`. They never touch the data you see in the app.
+
+## How to run them
+
+```bash
+docker compose up -d db
+pytest
+```
+
+```bash
+cd web && npm test && npm run build
+```
+
+GitHub Actions runs both on every pull request, and `main` only accepts a change when the API tests pass.
+
+## Results
+
+On December 22, 2026:
+
+| Suite | File | Tests |
+| --- | --- | --- |
+| Database rules | `tests/test_schema.py` | 7 passed |
+| Transfers | `tests/test_transfer.py` | 6 passed |
+| Safeguards | `tests/test_safeguards.py` | 28 passed |
+| Fraud rules | `tests/test_fraud.py` | 13 passed |
+| Cases and audit log | `tests/test_cases.py` | 12 passed |
+| Accounts and search | `tests/test_lookup.py` | 7 passed |
+| Dashboard | `tests/test_dashboard.py` | 7 passed |
+| Fraud score | `tests/test_score.py` | 8 passed |
+| Training data | `tests/test_generate.py` | 1 passed |
+| Case summary | `tests/test_summary.py` | 5 passed |
+| **All API tests** | | **94 passed, 0 failed** |
+| Web logic | `web/lib/api.test.ts` | 5 passed |
+| Web build | | Succeeded |
+
+## Do the tests notice?
+
+A passing test proves little if it would pass anyway. So each safeguard below was removed in a copy of the code, one at a time, and its test was run against the damaged copy.
+
+| Safeguard removed | Test | Result |
+| --- | --- | --- |
+| Row lock on accounts | `test_concurrent_transfers_cannot_overdraw` | Failed, as it should |
+| Fixed order of locks | `test_opposite_transfers_do_not_deadlock` | Failed, as it should |
+| Balance check | `test_insufficient_funds_is_saved_as_refused_and_moves_no_money` | Failed, as it should |
+| Handling of a repeated key | `test_same_key_pays_once_and_returns_original` | Failed, as it should |
+| Comparison of details for a reused key | `test_same_key_with_different_details_is_refused` | Failed, as it should |
+| Keeping a refusal under its key | `test_refused_send_stays_refused_on_retry` | Failed, as it should |
+| Zero-sum trigger | `test_database_refuses_entries_that_do_not_sum_to_zero` | Failed, as it should |
+| Append-only triggers | `test_history_cannot_be_edited_deleted_or_emptied` | Failed, as it should |
+| Rolling sum rule | `test_splitting_under_the_near_limit_threshold_is_held` | Failed, as it should |
+| Lock on the case | `test_two_analysts_releasing_at_once_pay_the_receiver_once` | Failed, as it should |
+| Second person on an escalation | `test_escalating_analyst_cannot_decide_their_own_escalation` | Failed, as it should |
+| Senior role on an escalation | `test_an_analyst_cannot_decide_a_case_someone_else_escalated` | Failed, as it should |
+| Sign-in on one endpoint | `test_missing_or_wrong_token_gets_401` | Failed, as it should |
+
+**One was missed the first time.** With the senior check removed, the existing test still passed: its analyst had also escalated the case, so the second-person rule stopped them instead. The code was right, but nothing was guarding it. The test in the table was added for that.
+
+## Speed
+
+Measured on an Apple M5 laptop with PostgreSQL in Docker, calling the transfer function directly. The time includes locks, fraud rules and commit, but not HTTP or scoring.
+
+| Connections at once | Transfers per second | Median | 95th percentile |
+| --- | --- | --- | --- |
+| 1 | 558 | 1.7 ms | 2.3 ms |
+| 8 | 1,863 | 4.1 ms | 5.3 ms |
+
+After 6,500 transfers, all entries summed to exactly zero and all 2,000 balances matched their entries. With that much data, a name search took 3.6 ms and an account page 2.7 ms.
+
+This is one short run on one laptop, among 2,000 accounts. It shows the locking is cheap when transfers touch different accounts. It says nothing about millions of rows or a busy network.
+
+## Manual checks
+
+The screens are being redesigned. Their checks will be recorded here when that is done.
+
+## Not tested
+
+- Screens have no automated tests. They are checked by hand.
+- The optional language model is tested with a stand-in, never the real service.
+- Loss of power in the middle of a commit is left to PostgreSQL's own guarantees.
+- Behaviour with a very large amount of data.
