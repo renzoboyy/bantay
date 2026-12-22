@@ -1,15 +1,16 @@
 import hashlib
 import logging
 import os
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Path
+from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app import cases, dashboard, ledger, score, summary
+from app import cases, dashboard, ledger, lookup, score, summary
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
@@ -68,6 +69,36 @@ def list_accounts(_: Analyst, conn=Depends(get_conn)):
         "SELECT a.id, a.holder_name, a.balance_centavos, i.name AS institution"
         " FROM accounts a JOIN institutions i ON i.id = a.institution_id WHERE a.kind = 'customer' ORDER BY a.id"
     ).fetchall()
+
+
+@app.get("/accounts/{account_id}")
+def read_account(_: Analyst, account_id: Id, conn=Depends(get_conn)):
+    found = lookup.account(conn, account_id)
+    if found is None:
+        raise HTTPException(404, "Account not found.")
+    return found
+
+
+Centavos = Annotated[int | None, Query(ge=0, le=ledger.LIMIT_CENTAVOS)]
+
+
+@app.get("/transfers")
+def search_transfers(
+    _: Analyst,
+    name: Annotated[str | None, Query(max_length=100, description="Part of the sender's or receiver's name.")] = None,
+    status: Literal["completed", "held", "rejected", "refused"] | None = None,
+    min_centavos: Centavos = None,
+    max_centavos: Centavos = None,
+    since: Annotated[date | None, Query(description="First day, Manila time.")] = None,
+    until: Annotated[date | None, Query(description="Last day, Manila time, included.")] = None,
+    account_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    conn=Depends(get_conn),
+):
+    return lookup.transfers(
+        conn, account_id=account_id, name=name, status=status, min_centavos=min_centavos,
+        max_centavos=max_centavos, since=since, until=until, page=page,
+    )
 
 
 @app.get("/transfers/{transfer_id}")
