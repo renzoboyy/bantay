@@ -125,8 +125,19 @@ CREATE TRIGGER ledger_entries_append_only BEFORE UPDATE OR DELETE ON ledger_entr
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER case_events_append_only BEFORE UPDATE OR DELETE ON case_events
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER fraud_flags_append_only BEFORE UPDATE OR DELETE ON fraud_flags
+    FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER scores_append_only BEFORE UPDATE OR DELETE ON scores
     FOR EACH ROW EXECUTE FUNCTION forbid_change();
+-- TRUNCATE skips row triggers, so it needs its own.
+CREATE TRIGGER ledger_entries_no_truncate BEFORE TRUNCATE ON ledger_entries
+    FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER case_events_no_truncate BEFORE TRUNCATE ON case_events
+    FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER fraud_flags_no_truncate BEFORE TRUNCATE ON fraud_flags
+    FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER scores_no_truncate BEFORE TRUNCATE ON scores
+    FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
 
 -- Double-entry, enforced at commit: a transfer whose entries do not sum to zero cannot be saved, whoever writes it.
 -- Deferred, because a pair may be written one row at a time and is only expected to balance once both are in.

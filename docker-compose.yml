@@ -1,5 +1,6 @@
 # `docker compose up --build` runs the whole system: database, API and web UI.
 # `docker compose up -d db` runs only the database, for local development and tests.
+# Ports are published on 127.0.0.1 only: the database password and demo tokens are public, so the network must not reach them.
 services:
   db:
     image: postgres:16
@@ -8,7 +9,7 @@ services:
       POSTGRES_PASSWORD: bantay_dev
       POSTGRES_DB: bantay
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +26,7 @@ services:
       BANTAY_LLM_SUMMARY: ${BANTAY_LLM_SUMMARY:-0}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +34,7 @@ services:
   web:
     build: web
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - api
 
