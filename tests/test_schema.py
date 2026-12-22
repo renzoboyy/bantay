@@ -30,3 +30,13 @@ def test_ledger_entries_are_append_only(conn, accounts):
         conn.execute("UPDATE ledger_entries SET amount_centavos = 1")
     with pytest.raises(psycopg.errors.RaiseException):
         conn.execute("DELETE FROM ledger_entries")
+
+
+@pytest.mark.parametrize("table", ["ledger_entries", "case_events", "fraud_flags", "scores"])
+def test_history_cannot_be_edited_deleted_or_emptied(conn, held_case, table):
+    from app import score
+
+    score.record(conn, conn.execute("SELECT transfer_id FROM cases").fetchone()[0])
+    for statement in (f"UPDATE {table} SET id = DEFAULT", f"DELETE FROM {table}", f"TRUNCATE {table} CASCADE"):
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            conn.execute(statement)
