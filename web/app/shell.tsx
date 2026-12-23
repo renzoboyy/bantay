@@ -52,6 +52,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // The demo is public: no sign-in, and none of the analyst's menu.
+  if (pathname === "/demo") return children;
+
   if (checking) return <main className="entry" aria-busy="true" />;
 
   if (!analyst)
@@ -78,6 +81,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           )}
           <p id="token-hint" className="hint">
             The demo tokens are listed in the README. They are public because everyone and every peso here is invented.
+          </p>
+          <p>
+            No token? <Link href="/demo">Try the one-minute demo</Link>.
           </p>
         </form>
       </main>
