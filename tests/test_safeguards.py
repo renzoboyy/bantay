@@ -160,11 +160,13 @@ def test_escalating_analyst_cannot_decide_their_own_escalation(conn, accounts, a
 
 
 # Read from the API itself, so an endpoint added later is covered without anyone remembering to list it.
+# The demo is for strangers. What limits it instead is tested in test_demo.py.
+PUBLIC = {"/health", "/demo", "/demo/{visit_id}/send", "/demo/{visit_id}/decide"}
 PROTECTED = [
     (method, path.replace("{case_id}", "1").replace("{transfer_id}", "1").replace("{account_id}", "1"))
     for path, methods in app.openapi()["paths"].items()
     for method in methods
-    if path != "/health"
+    if path not in PUBLIC
 ]
 
 
