@@ -57,8 +57,13 @@ def suspense_id(cur):
     return cur.execute("SELECT id FROM accounts WHERE kind = 'suspense'").fetchone()["id"]
 
 
-def transfer(conn, idempotency_key, from_id, to_id, amount):
-    """Send `amount` centavos from one account to another. All of it happens or none of it does."""
+def transfer(conn, idempotency_key, from_id, to_id, amount, trace=None):
+    """Send `amount` centavos from one account to another. All of it happens or none of it does.
+
+    Pass a list as `trace` to have each step noted in it as it happens. The wallet shows it; nothing reads it here.
+    """
+    trace = [] if trace is None else trace
+    trace.append({"step": "limit", "amount": amount, "limit": LIMIT_CENTAVOS})
     if not 0 < amount <= LIMIT_CENTAVOS:
         raise InvalidTransfer("Amount must be above ₱0 and at most ₱50,000.")
     if from_id == to_id:
@@ -78,6 +83,7 @@ def transfer(conn, idempotency_key, from_id, to_id, amount):
         }
         if len(balances) < 2:
             raise AccountNotFound("Sender or receiver account does not exist.")
+        trace.append({"step": "lock"})
 
         # Idempotency (R2): claim the key. If it was already used, nothing is inserted and the original
         # transfer is returned, so a retried request can never pay twice.
@@ -86,6 +92,7 @@ def transfer(conn, idempotency_key, from_id, to_id, amount):
             " VALUES (%s, %s, %s, %s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
             (idempotency_key, from_id, to_id, amount),
         ).fetchone()
+        trace.append({"step": "key", "seen_before": claimed is None})
         if claimed is None:
             original = cur.execute("SELECT * FROM transfers WHERE idempotency_key = %s", (idempotency_key,)).fetchone()
             if (original["from_account_id"], original["to_account_id"], original["amount_centavos"]) != (from_id, to_id, amount):
@@ -97,18 +104,21 @@ def transfer(conn, idempotency_key, from_id, to_id, amount):
         # A refusal is saved with its key, not rolled back: the key belongs to one send, and that send failed.
         # Otherwise a delayed automatic retry could succeed after a top-up and send money the user thought
         # was never sent. Only a new send (a new key) can try again. No entries: no money moves.
+        trace.append({"step": "balance", "balance": balances[from_id], "amount": amount})
         if balances[from_id] < amount:
             cur.execute("UPDATE transfers SET status = 'refused' WHERE id = %s", (claimed["id"],))
         else:
-            return _deliver_or_hold(cur, claimed["id"], from_id, to_id, amount)
+            return _deliver_or_hold(cur, claimed["id"], from_id, to_id, amount, trace)
     # Raised only after the transaction has committed, so the refusal is kept.
     raise InsufficientFunds(REFUSED)
 
 
-def _deliver_or_hold(cur, transfer_id, from_id, to_id, amount):
+def _deliver_or_hold(cur, transfer_id, from_id, to_id, amount, trace):
     """The money-moving half of transfer(). Runs inside its transaction, under its locks, after the balance check."""
     # Fraud (R5): judged here, inside the transaction and under the sender's lock.
-    flags = fraud.check(cur, transfer_id, from_id, amount)
+    facts = fraud.facts(cur, transfer_id, from_id)
+    flags = fraud.check(facts, amount)
+    trace.append({"step": "rules", **facts, "fired": [rule for rule, _ in flags]})
     if flags:
         # A held transfer still takes the money from the sender, but parks it in the suspense account
         # instead of delivering it. The sender cannot spend it again while an analyst decides.
@@ -121,6 +131,7 @@ def _deliver_or_hold(cur, transfer_id, from_id, to_id, amount):
         cases.open_case(cur, transfer_id)
         to_id = suspense_id(cur)
     _post(cur, transfer_id, from_id, to_id, amount)
+    trace.append({"step": "post"})
     return get_transfer(cur, transfer_id)
 
 

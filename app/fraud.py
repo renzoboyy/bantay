@@ -13,13 +13,13 @@ def peso(centavos):
     return f"₱{centavos // 100:,}.{centavos % 100:02d}"
 
 
-def check(cur, transfer_id, sender_id, amount):
-    """Return [(rule, reason), ...] for a transfer. An empty list means it looks normal.
+def facts(cur, transfer_id, sender_id):
+    """What the rules need to know about the sender's last few minutes.
 
-    Called while the sender's account row is locked, so two transfers from the same sender
+    Read while the sender's account row is locked, so two transfers from the same sender
     are judged one after the other and cannot both slip under the velocity rule.
     """
-    facts = cur.execute(
+    return cur.execute(
         """
         SELECT
             -- Every attempt counts, refused ones included: many failed sends in a row is someone probing
@@ -46,6 +46,9 @@ def check(cur, transfer_id, sender_id, amount):
         {"sender": sender_id, "transfer": transfer_id, "window": WINDOW_MINUTES, "new_hours": NEW_ACCOUNT_HOURS},
     ).fetchone()
 
+
+def check(facts, amount):
+    """Return [(rule, reason), ...] for a transfer. An empty list means it looks normal."""
     flags = []
     # Velocity: scammers who control an account drain it in many quick transfers.
     if facts["sent"] >= VELOCITY_MAX:
