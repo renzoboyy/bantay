@@ -240,7 +240,8 @@ erDiagram
     cases ||--|{ case_events : "is logged in"
     analysts |o--o{ case_events : "acts in"
     transfers ||--o{ scores : "is scored by"
-    accounts ||--o| demo_visits : "belongs to"
+    accounts ||--o| demo_accounts : "may be"
+    demo_visits ||--|{ demo_accounts : opens
 
     institutions {
         bigint id PK
@@ -308,10 +309,13 @@ erDiagram
         timestamptz created_at
     }
     demo_visits {
-        uuid id PK "also the transfer's idempotency key"
-        bigint sender_id FK, UK
-        bigint receiver_id FK, UK
+        uuid id PK "the visitor's only key"
         timestamptz created_at
+    }
+    demo_accounts {
+        bigint account_id PK, FK
+        uuid visit_id FK
+        text role "me, attack, payer, contact, scammer"
     }
 ```
 

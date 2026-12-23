@@ -45,9 +45,9 @@ On December 23, 2026:
 | Fraud score | `tests/test_score.py` | 8 passed |
 | Training data | `tests/test_generate.py` | 1 passed |
 | Case summary | `tests/test_summary.py` | 5 passed |
-| Public demo | `tests/test_demo.py` | 10 passed |
-| **All API tests** | | **104 passed, 0 failed** |
-| Web logic | `web/lib/api.test.ts` | 7 passed |
+| Public wallet | `tests/test_wallet.py` | 18 passed |
+| **All API tests** | | **112 passed, 0 failed** |
+| Web logic | `web/lib/api.test.ts`, `web/lib/steps.test.ts` | 11 passed |
 | Web build | | Succeeded |
 
 ## Do the tests notice?
@@ -69,8 +69,11 @@ A passing test proves little if it would pass anyway. So each safeguard below wa
 | Second person on an escalation | `test_escalating_analyst_cannot_decide_their_own_escalation` | Failed, as it should |
 | Senior role on an escalation | `test_an_analyst_cannot_decide_a_case_someone_else_escalated` | Failed, as it should |
 | Sign-in on one endpoint | `test_missing_or_wrong_token_gets_401` | Failed, as it should |
-| The visit as the demo's idempotency key | `test_sending_twice_sends_once` | Failed, as it should |
-| Cap on demo visits | `test_new_visits_are_capped` | Failed, as it should |
+| Owner check on a wallet's accounts | `test_a_visitor_cannot_reach_anyone_elses_money_or_cases` | Failed, as it should |
+| Owner check on a wallet's cases | `test_a_visitor_cannot_reach_anyone_elses_money_or_cases` | Failed, as it should |
+| Row lock, seen from the wallet | `test_twenty_at_once_never_overspends` | Failed, as it should |
+| Cap on new wallets | `test_new_visits_are_capped` | Failed, as it should |
+| Cap on a wallet's transfers | `test_transfers_and_attacks_are_capped_per_visit` | Failed, as it should |
 | Private tokens on a hosted database | `test_published_tokens_do_not_work_on_a_hosted_database` | Failed, as it should |
 
 **One was missed the first time.** With the senior check removed, the existing test still passed: its analyst had also escalated the case, so the second-person rule stopped them instead. The code was right, but nothing was guarding it. The test in the table was added for that.

@@ -85,7 +85,7 @@ The web UI is on the untrusted side. It hides buttons a person may not use, but 
 
 | # | Threat | What stops it | Proved by |
 | --- | --- | --- | --- |
-| P1 | Act without signing in | Every endpoint but the health check and the demo needs a token | `test_missing_or_wrong_token_gets_401`, which reads the list of endpoints from the API itself |
+| P1 | Act without signing in | Every endpoint but the health check and the wallet needs a token | `test_missing_or_wrong_token_gets_401`, which reads the list of endpoints from the API itself |
 | P2 | Claim to be someone else | Identity comes only from the token | `test_an_analysts_token_cannot_act_as_the_senior` |
 | P3 | Decide an escalated case as an analyst | Role check | `test_escalated_case_can_only_be_decided_by_a_senior` |
 | P4 | Escalate a case, then approve it oneself | The escalating person is excluded | `test_escalating_analyst_cannot_decide_their_own_escalation` |
@@ -93,16 +93,16 @@ The web UI is on the untrusted side. It hides buttons a person may not use, but 
 | P6 | Edit, delete or empty the records | Triggers on the ledger, audit log, fraud reasons and scores | `test_history_cannot_be_edited_deleted_or_emptied` |
 | P7 | Steal tokens from the database | Only SHA-256 hashes of long random tokens are stored | `analysts` holds no token column |
 | P8 | Inject SQL through a search | Every value is a query parameter | `test_search_filters` |
-| P9 | Use the demo to reach someone else's case | A visit is found only by its random id, and its endpoints take no other id | `test_visitors_at_the_same_time_never_meet`, `test_an_unknown_visit_reaches_nothing` |
-| P10 | Write something offensive in the audit log through the demo | The server writes the note | `test_a_visitor_can_only_release_or_reject_a_sent_transfer_and_never_write_text` |
-| P11 | Fill the database through the demo | One transfer and one decision for each visit, and a cap on new visits | `test_new_visits_are_capped` |
+| P9 | Use the wallet to reach someone else's money or case | Every account and case is checked against the visit, whose id is random | `test_a_visitor_cannot_reach_anyone_elses_money_or_cases`, `test_visitors_at_the_same_time_never_meet`, `test_an_unknown_visit_reaches_nothing` |
+| P10 | Write something offensive in the audit log through the wallet | The server writes the note | `test_a_visitor_can_only_release_or_reject_and_never_write_text` |
+| P11 | Fill the database through the wallet | A cap on new visits, and on transfers and attacks in each | `test_new_visits_are_capped`, `test_transfers_and_attacks_are_capped_per_visit` |
 | P12 | Sign in to a hosted copy with a published token | The seed creates those only in a local database | `test_published_tokens_do_not_work_on_a_hosted_database` |
 
 **Not stopped:**
 
 - **One analyst can release an open case alone.** The note and the audit log make it visible, not impossible. Only escalated cases need a second person.
 - **An analyst can send as any customer.** The Send money screen stands in for a banking app, and a transfer does not record who pressed the button. An analyst could send from any account and release the hold themselves. A real system would keep the two completely apart.
-- **One person can use up the demo's daily visits.** The cap is shared by everyone. It protects the database and not the other visitors.
+- **One person can use up the wallet's daily visits.** The cap is shared by everyone. It protects the database and not the other visitors.
 - **The database owner can remove the triggers.** The API connects as the owner. A real system would give it a role that can only insert and read history.
 
 ## 7. What writing this changed

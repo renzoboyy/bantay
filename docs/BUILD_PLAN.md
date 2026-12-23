@@ -72,6 +72,7 @@ Steps 2–7 must be merged by Jan 3. Steps 9–13 may run past it. Every new saf
 | # | Step | Covers | Done when |
 | --- | --- | --- | --- |
 | 20 | Scam demo | R10 | A stranger can fall for the text and decide the case, on their own copy, without signing in |
-| 21 | Put it online | R10 | The demo has a public address and its data resets every day |
+| 21 | A wallet with Bantay inside it | R10 | A stranger can send any amount, see every step the ledger took, decide what is held and try four attacks. Replaces the page from step 20 |
+| 22 | Put it online | R10 | The wallet has a public address and its data resets every day |
 
 Set aside: customer logins, notifications, disputes, exported reports. The reasons are in [SYSTEM_ANALYSIS.md](SYSTEM_ANALYSIS.md#6-scope).

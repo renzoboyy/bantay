@@ -45,3 +45,7 @@
 - Each visit gets two accounts of its own on the real ledger, one transfer and one decision. Rejected a shared demo account, which the first visitor would empty, and a pretend version in the browser, which would prove nothing.
 - The visit id is also the idempotency key of its transfer, so pressing Send twice cannot send twice.
 - Visitors cannot type a note, because the audit log cannot be edited. The published analyst tokens now work only on a local database, so forgetting a setting locks a hosted copy instead of opening it.
+- Replaced that demo the same day. It was a story to click through, with one fixed amount and the technical work hidden until the end. The front page is now an e-wallet people can use freely, with Bantay as a panel that shows what it did with their own transfer.
+- The panel shows notes the ledger takes while it runs, not an animation made up in the browser. The code and test names on it are checked against the source, so they cannot go stale.
+- Added four attacks because failing to break something is more convincing than being told it is safe. Each starts from a new side account, so earlier tries never change the result.
+- The wallet has its own brand and is not modelled on a real one. A public copy of a real wallet with a scam message in it could be mistaken for the real thing.

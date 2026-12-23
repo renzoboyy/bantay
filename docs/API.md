@@ -4,7 +4,7 @@ Base address when run locally: `http://localhost:8000`. Requests and responses a
 
 ## Signing in
 
-Every endpoint except `GET /health` and the [demo](#the-demo) needs an analyst token:
+Every endpoint except `GET /health` and the [wallet](#the-wallet) needs an analyst token:
 
 ```
 Authorization: Bearer demo-andrea-token-0001
@@ -125,14 +125,26 @@ A blank note is refused (422). Any action on a closed case is refused (409). The
 | `held_by_institution_pair` | Count and total now held, by sender and receiver institution |
 | `watchlist` | The 20 completed transfers with the highest score |
 
-### The demo
+### The wallet
 
-No token. The visit `id` in the first answer is the only key to a visit, and it reaches nothing but that visitor's own two accounts and case.
+No token. The `visit_id` in the first answer is the only key to a visit, and it reaches nothing but that visitor's own accounts and cases. Anything else gets `404`.
 
 | Method and path | Does |
 | --- | --- |
-| `POST /demo` | Opens two accounts, one holding ₱50,000, and returns the visit. `429` when 30 visits started in the last minute or 1,000 in the last day |
-| `POST /demo/{id}/send` | Sends ₱48,000, which the near-limit rule holds. Sending again returns the same transfer |
-| `POST /demo/{id}/decide` | `{"action": "reject"}` or `{"action": "release"}`. The note is written by the server. Deciding again returns what was already decided |
+| `POST /wallet` | Opens a wallet with ₱50,000, five contacts and a scammer. `429` when 30 visits started in the last minute or 1,000 in the last day |
+| `GET /wallet/{visit_id}` | The wallet: `account`, `contacts` and `transfers`. Add `?account_id=` for a side account |
+| `POST /wallet/{visit_id}/transfers` | Sends money. Same body as `POST /transfers`. Answers with a run, below |
+| `POST /wallet/{visit_id}/attacks/{kind}` | Opens a side account for `split` (₱120,000), `mule` (₱20,000 just received) or `burst` (₱10,000), and returns it as a wallet |
+| `POST /wallet/{visit_id}/burst/{account_id}` | Sends ₱1,000 twenty times at the same moment from that side account. Answers with 20 runs |
+| `POST /wallet/{visit_id}/cases/{case_id}` | `{"action": "reject"}` or `{"action": "release"}`. The note is written by the server. Deciding again returns what was already decided |
 
-All three answer with the visit: `id`, `balance_centavos`, `amount_centavos` and `case`, which is empty until the money is sent. An unknown id gets `404`.
+A run is what the ledger did with one transfer:
+
+| Field | Contents |
+| --- | --- |
+| `trace` | The steps in order: `limit`, `lock`, `key`, `balance`, `rules`, `post`. It stops where the ledger stopped |
+| `ms` | How long the ledger took |
+| `refused` | The reason, if it was refused. A refusal is an answer here and not an error, so that its steps can be shown |
+| `transfer`, `case` | The transfer, and its case if it was held |
+
+A wallet stops at 100 transfers and 20 attacks with a `429`.

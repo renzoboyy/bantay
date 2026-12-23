@@ -40,7 +40,7 @@ Free tiers usually sleep when idle, so the first request after a pause can take 
 ### 4. Check it end to end
 
 - The case queue loads with the seeded cases.
-- `/demo` works from the text to the decision, on a phone.
+- The wallet on the front page works on a phone, from the scam message to the decision, and all four attacks run.
 - A ₱48,000 transfer from Send money is held and appears in the queue.
 - Escalate as an analyst, release as a senior.
 
@@ -48,9 +48,9 @@ Then add the live link to the README's first screen and to the resume.
 
 ## Before making it public
 
-- **Share the `/demo` address.** It needs no sign-in, and each visitor gets their own copy.
+- **Share the front page.** It needs no sign-in, and each visitor gets their own copy. The "20 at once" attack opens 20 database connections for a moment, so check the host's limit.
 - **The published tokens do not work on a hosted database.** To use the analyst screens there, set `BANTAY_ANALYST_TOKENS` to three long random tokens before the first start. Without it nobody can sign in.
-- **Reset the data every day**, because each demo visit adds two accounts and a case: `python -m scripts.seed` with `DATABASE_URL` and `BANTAY_ANALYST_TOKENS` set to the hosted ones. This is not automated yet.
+- **Reset the data every day**, because each visit adds at least seven accounts: `python -m scripts.seed` with `DATABASE_URL` and `BANTAY_ANALYST_TOKENS` set to the hosted ones. This is not automated yet.
 - **Leave the language-model summary off** (`BANTAY_LLM_SUMMARY` unset) on a public deployment. With it on, every visitor's page view would spend from your API key.
 - **Never commit a connection string or API key.** `.env` is already in `.gitignore`.
 

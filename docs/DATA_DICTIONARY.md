@@ -125,14 +125,22 @@ The advisory fraud score. **Append-only.** A new model adds rows and does not re
 
 ## demo_visits
 
-One row for each run of the public demo.
+One row for each visitor to the wallet.
 
 | Column | Type | Meaning | Rules |
 | --- | --- | --- | --- |
-| `id` | UUID | The visitor's only key to the visit, and the idempotency key of its one transfer | Primary key, random |
-| `sender_id` | BIGINT | The visitor's own account | → `accounts`, unique |
-| `receiver_id` | BIGINT | The scammer's account in this visit | → `accounts`, unique |
+| `id` | UUID | The visitor's only key to their wallet | Primary key, random |
 | `created_at` | TIMESTAMPTZ | Used to cap new visits | Default now |
+
+## demo_accounts
+
+Which accounts a visitor may reach. The analyst's account list leaves these out.
+
+| Column | Type | Meaning | Rules |
+| --- | --- | --- | --- |
+| `account_id` | BIGINT | The account | Primary key, → `accounts` |
+| `visit_id` | UUID | Whose copy it belongs to | → `demo_visits` |
+| `role` | TEXT | `me` and `attack` can send; `contact` and `scammer` can receive; `payer` sent a mule account its money | One of the five |
 
 ## Indexes
 

@@ -13,6 +13,8 @@ When Maria sends ₱5,000 to Ben, Bantay:
 5. **logs every analyst action** in an audit log that cannot be edited, and
 6. **scores every transfer** with a small model that explains its top factors, in shadow mode: it ranks, it never holds.
 
+![Alon Wallet beside Bantay: a ₱48,000 transfer is on hold, and the panel shows the rule that fired](docs/img/wallet.jpg)
+
 ![A held case: the money waits in suspense between sender and receiver](docs/img/case-page.jpg)
 
 | After a rejection, the money is back with the sender | Dark mode |
@@ -31,8 +33,8 @@ docker compose up --build
 
 Then open:
 
-- **http://localhost:3000/demo** the one-minute demo: you get a scam text, fall for it, then decide as the analyst. No sign-in
-- **http://localhost:3000** the analyst's web UI
+- **http://localhost:3000** Alon Wallet, an invented e-wallet with Bantay working inside it. Send money, fall for the scam in the inbox, or try to beat it. No sign-in
+- **http://localhost:3000/cases** the analyst's web UI
 - **http://localhost:8000/docs** the API, with a page to try every endpoint
 
 **Sign in** with one of these demo analyst tokens (also in [`.env.example`](.env.example)). They are public on purpose: the data is synthetic, so there is nothing to protect.
@@ -45,7 +47,7 @@ Then open:
 
 The first start fills the database with 25 invented accounts, about 90 ordinary transfers and one fraud scenario per rule, so the case queue already has cases in it.
 
-Updating from an older copy? Run the next command once, because the demo needs a new table.
+Updating from an older copy? Run the next command once, because the wallet needs new tables.
 
 To start again from fresh data: `docker compose exec api python -m scripts.seed`
 
@@ -72,7 +74,7 @@ To start again from fresh data: `docker compose exec api python -m scripts.seed`
 | Cases | [`app/cases.py`](app/cases.py) | Hold, escalate, release, reject. Role rules and the audit log |
 | Lookup | [`app/lookup.py`](app/lookup.py) | An account's history, and transfer search |
 | Patterns | [`app/dashboard.py`](app/dashboard.py) | Patterns across transfers, for seniors |
-| Demo | [`app/demo.py`](app/demo.py) | The public demo: two accounts, one transfer and one decision for each visitor |
+| Wallet | [`app/demo.py`](app/demo.py) | The public wallet: a set of accounts for each visitor, the steps behind each transfer, and four attacks to try |
 | Case summary | [`app/summary.py`](app/summary.py) | A short summary of a case. A template by default; optionally drafted by a language model |
 | API | [`app/main.py`](app/main.py) | FastAPI endpoints over the modules above, and sign-in |
 | Database | [`db/schema.sql`](db/schema.sql) | PostgreSQL tables, constraints and append-only triggers |
