@@ -8,6 +8,7 @@ Everything here is invented. Institution and holder names do not refer to real b
 import hashlib
 import os
 import random
+import secrets
 import sys
 from pathlib import Path
 from uuid import uuid4
@@ -30,6 +31,21 @@ ANALYSTS = [
     ("Miguel (analyst)", "analyst", "demo-miguel-token-0002"),
     ("Sofia (senior)", "senior", "demo-sofia-token-0003"),
 ]
+
+
+def analyst_tokens():
+    """The published tokens work only where only this computer can use them. A hosted database gets private ones."""
+    if given := os.environ.get("BANTAY_ANALYST_TOKENS"):
+        tokens = [t.strip() for t in given.split(",")]
+        if len(tokens) != len(ANALYSTS) or not all(tokens):
+            raise SystemExit(f"BANTAY_ANALYST_TOKENS needs {len(ANALYSTS)} tokens, separated by commas.")
+        return tokens
+    if "DATABASE_URL" not in os.environ:
+        return [token for _, _, token in ANALYSTS]
+    print("BANTAY_ANALYST_TOKENS is not set, so nobody can sign in as an analyst.")
+    return [secrets.token_urlsafe(32) for _ in ANALYSTS]
+
+
 OPENING_CENTAVOS = 6_000_000  # every account starts with ₱60,000
 OPENING_TOTAL = OPENING_CENTAVOS * (len(HOLDERS) + 1)  # +1 for the new account in the fraud scenarios
 
@@ -40,12 +56,13 @@ def main():
         if "--if-empty" in sys.argv and conn.execute("SELECT to_regclass('public.accounts')").fetchone()[0]:
             print("Database already has data, leaving it as it is.")
             return
+        tokens = analyst_tokens()  # before the drop: a bad setting must not cost the data
         conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
         conn.execute(SCHEMA)
         with conn.cursor() as cur:
             cur.executemany(
                 "INSERT INTO analysts (name, role, token_hash) VALUES (%s, %s, %s)",
-                [(name, role, hashlib.sha256(token.encode()).hexdigest()) for name, role, token in ANALYSTS],
+                [(name, role, hashlib.sha256(token.encode()).hexdigest()) for (name, role, _), token in zip(ANALYSTS, tokens)],
             )
         institution_ids = [
             conn.execute("INSERT INTO institutions (name, kind) VALUES (%s, %s) RETURNING id", row).fetchone()[0]
