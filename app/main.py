@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app import cases, dashboard, ledger, lookup, score, summary
+from app import cases, dashboard, demo, ledger, lookup, score, summary
 from app.db import get_conn
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
@@ -37,6 +37,10 @@ class TransferRequest(BaseModel):
 class CaseAction(BaseModel):
     action: Literal["hold", "escalate", "release", "reject"]
     note: str = Field(max_length=2000)
+
+
+class DemoDecision(BaseModel):
+    action: Literal["release", "reject"]
 
 
 # auto_error off: a missing token gets the same 401 and message as a wrong one, below.
@@ -109,6 +113,15 @@ def read_transfer(_: Analyst, transfer_id: Id, conn=Depends(get_conn)):
     return found
 
 
+def record_score(conn, transfer_id):
+    """Scored after the transfer has committed, in its own transaction: the score is shadow mode, so a broken
+    model or a slow feature query must never fail, slow down or undo a payment."""
+    try:
+        score.record(conn, transfer_id)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("Scoring transfer %s failed.", transfer_id, exc_info=True)
+
+
 @app.post("/transfers", status_code=201)
 def create_transfer(_: Analyst, req: TransferRequest, conn=Depends(get_conn)):
     try:
@@ -119,12 +132,7 @@ def create_transfer(_: Analyst, req: TransferRequest, conn=Depends(get_conn)):
         raise HTTPException(409, str(e))
     except ledger.TransferError as e:
         raise HTTPException(422, str(e))
-    # Scored after the transfer has committed, in its own transaction: the score is shadow mode, so a broken
-    # model or a slow feature query must never fail, slow down or undo a payment.
-    try:
-        score.record(conn, t["id"])
-    except Exception:  # noqa: BLE001
-        logging.getLogger(__name__).warning("Scoring transfer %s failed.", t["id"], exc_info=True)
+    record_score(conn, t["id"])
     return t
 
 
@@ -179,3 +187,42 @@ def act_on_case(analyst: Analyst, case_id: Id, body: CaseAction, conn=Depends(ge
         raise HTTPException(409, str(e))
     except cases.CaseError as e:
         raise HTTPException(422, str(e))
+
+
+# The public demo (R10). No sign-in: the visit id is unguessable and reaches only that visitor's own accounts and case.
+
+
+@app.post("/demo", status_code=201)
+def start_demo(conn=Depends(get_conn)):
+    try:
+        return demo.start(conn)
+    except demo.Busy as e:
+        raise HTTPException(429, str(e))
+
+
+def current_visit(visit_id: UUID, conn=Depends(get_conn)):
+    found = demo.find(conn, visit_id)
+    if found is None:
+        raise HTTPException(404, "This demo has ended. Start a new one.")
+    return found
+
+
+Visit = Annotated[dict, Depends(current_visit)]
+
+
+@app.post("/demo/{visit_id}/send")
+def send_in_demo(visit: Visit, conn=Depends(get_conn)):
+    record_score(conn, demo.send(conn, visit)["id"])
+    return demo.state(conn, visit)
+
+
+@app.post("/demo/{visit_id}/decide")
+def decide_in_demo(visit: Visit, body: DemoDecision, conn=Depends(get_conn)):
+    try:
+        return demo.decide(conn, visit, body.action)
+    except cases.CaseNotFound as e:
+        raise HTTPException(404, str(e))
+    except cases.NotAllowed as e:  # an analyst escalated it from the real queue
+        raise HTTPException(403, str(e))
+    except cases.CaseClosed:  # pressed again after a lost reply: show what was already decided
+        return demo.state(conn, visit)

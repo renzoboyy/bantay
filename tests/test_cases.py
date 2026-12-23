@@ -127,7 +127,7 @@ def test_audit_log_is_append_only(conn, analysts, held_case):
 def test_api_case_queue(conn, analysts, held_case):
     as_andrea = bearer(ANDREA_TOKEN)
     assert client.get("/me", headers=as_andrea).json() == {"id": analysts[0], "name": "Andrea", "role": "analyst"}
-    assert [a["role"] for a in client.get("/analysts", headers=as_andrea).json()] == ["analyst", "senior"]
+    assert [a["role"] for a in client.get("/analysts", headers=as_andrea).json()] == ["analyst", "analyst", "senior"]  # the first is the demo visitor
     assert [c["id"] for c in client.get("/cases?status=open", headers=as_andrea).json()] == [held_case]
     assert client.get("/cases?status=released", headers=as_andrea).json() == []
     assert client.get("/cases?status=nonsense", headers=as_andrea).status_code == 422

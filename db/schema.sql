@@ -114,6 +114,19 @@ CREATE TABLE scores (
 
 CREATE INDEX ON scores (score DESC);
 
+-- One row per run of the public demo (R10). The id is the visitor's only key to it, and the idempotency key of its one transfer.
+CREATE TABLE demo_visits (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sender_id   BIGINT NOT NULL UNIQUE REFERENCES accounts(id),
+    receiver_id BIGINT NOT NULL UNIQUE REFERENCES accounts(id),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ON demo_visits (created_at);
+
+-- Who the audit log names when a demo visitor decides. No token hashes to 'none', so nobody can sign in as them.
+INSERT INTO analysts (name, role, token_hash) VALUES ('Demo visitor', 'analyst', 'none');
+
 -- History is never edited or deleted, even by a bug or a careless query. Corrections are new rows.
 CREATE FUNCTION forbid_change() RETURNS trigger AS $$
 BEGIN

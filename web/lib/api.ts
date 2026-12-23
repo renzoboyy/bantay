@@ -92,6 +92,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
+/** One run of the public demo. The id is the only key to it. */
+export type Visit = { id: string; balance_centavos: number; amount_centavos: number; case: (Case & { events: CaseEvent[]; entries: Entry[] }) | null };
+
 /** Centavos to a display string. Display only: money maths stays in whole centavos. */
 export function peso(centavos: number): string {
   const sign = centavos < 0 ? "-" : "";

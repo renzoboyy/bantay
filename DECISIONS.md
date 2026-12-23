@@ -39,3 +39,9 @@
 - Removed each safeguard in a copy of the code to see whether its test noticed. Twelve of thirteen did. The senior-only check was covered by another rule, so I added a test that isolates it.
 - Redesigned every screen around one question: where is the money now? The case page shows a window with three openings, sender, suspense and receiver, and the money slides when a case is decided. Chosen from four sketches. Rejected a UI library and charts, because an analyst needs the evidence and the reason, not decoration.
 - Reviewing the new Send money page showed a gap in how it used idempotency: after a lost reply it made a new key, so pressing Send again could pay twice. It now repeats the unanswered request with its own key. The ledger was right all along; the client was throwing away what makes it safe.
+
+## 2026-12-23
+- Added a public demo at `/demo`, because the analyst's queue is a job few people have seen, while everyone has had a scam text. The visitor sends the money, sees it held, then decides the case. Rejected an online shop as the setting: the shop would distract from the transfer.
+- Each visit gets two accounts of its own on the real ledger, one transfer and one decision. Rejected a shared demo account, which the first visitor would empty, and a pretend version in the browser, which would prove nothing.
+- The visit id is also the idempotency key of its transfer, so pressing Send twice cannot send twice.
+- Visitors cannot type a note, because the audit log cannot be edited. The published analyst tokens now work only on a local database, so forgetting a setting locks a hosted copy instead of opening it.

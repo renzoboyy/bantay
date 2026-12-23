@@ -1,6 +1,6 @@
 # Build plan
 
-How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R9) are in `SPEC.md`. All five phases are done.
+How Bantay gets from a schema to a working, documented system. Each step is one branch and one pull request, merged when CI is green. Requirements (R1–R10) are in `SPEC.md`. All steps but the last are done.
 
 ## Phases 1–3 steps
 
@@ -66,5 +66,12 @@ Steps 2–7 must be merged by Jan 3. Steps 9–13 may run past it. Every new saf
 | 17 | Threat model fixes | N3, N4 | The gaps found while writing it are closed or listed |
 | 18 | New interface | N9 | Every screen redesigned, with pages for accounts and transfers |
 | 19 | Full documentation | All | One document per stage, indexed in [README.md](README.md) |
+
+## Phase 6: a demo anyone can try (decided 2026-12-23)
+
+| # | Step | Covers | Done when |
+| --- | --- | --- | --- |
+| 20 | Scam demo | R10 | A stranger can fall for the text and decide the case, on their own copy, without signing in |
+| 21 | Put it online | R10 | The demo has a public address and its data resets every day |
 
 Set aside: customer logins, notifications, disputes, exported reports. The reasons are in [SYSTEM_ANALYSIS.md](SYSTEM_ANALYSIS.md#6-scope).

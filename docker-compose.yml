@@ -22,6 +22,8 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://bantay:bantay_dev@db:5432/bantay
+      # The published demo tokens. Safe here only because the ports answer to this computer alone.
+      BANTAY_ANALYST_TOKENS: demo-andrea-token-0001,demo-miguel-token-0002,demo-sofia-token-0003
       # Optional language-model case summary. Off unless both are set in a local .env file.
       BANTAY_LLM_SUMMARY: ${BANTAY_LLM_SUMMARY:-0}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -17,6 +17,10 @@ The case page shows a window with three openings: sender, suspense, receiver. Th
 - **Reason before decision.** Why a transfer was held comes above the buttons at every width.
 - **One typeface,** Hanken Grotesk, in a few sizes. Numbers that matter are large; labels stay small and quiet.
 
+## The demo page
+
+The public demo puts a customer's phone beside the analyst's screen, because most visitors have used a wallet and few have seen a fraud queue. Under 960 px only one side fits, so the visitor changes sides with a button. "Simulation" stays on screen the whole time, and nothing on the page asks for a name, a number or a PIN.
+
 ## Colours
 
 | Name | Light | Dark | Used for |

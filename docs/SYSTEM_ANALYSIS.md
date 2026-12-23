@@ -62,6 +62,7 @@ There is no existing system to replace, since Bantay is a simulation. The compar
 | Idea | Why not now |
 | --- | --- |
 | Customer accounts and login | A second product. It would show nothing new about fraud handling |
+| A wallet app for customers | The demo shows one scam from the customer's side. More would be a second product |
 | Notifying the sender about a hold | Needs customer contact details, which do not exist here |
 | Disputes and refunds | A completed transfer is final by design; a refund is a new transfer |
 | Exported reports | The dashboard answers the same questions live |

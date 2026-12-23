@@ -31,7 +31,7 @@ GitHub Actions runs both on every pull request, and `main` only accepts a change
 
 ## Results
 
-On December 22, 2026:
+On December 23, 2026:
 
 | Suite | File | Tests |
 | --- | --- | --- |
@@ -45,7 +45,8 @@ On December 22, 2026:
 | Fraud score | `tests/test_score.py` | 8 passed |
 | Training data | `tests/test_generate.py` | 1 passed |
 | Case summary | `tests/test_summary.py` | 5 passed |
-| **All API tests** | | **94 passed, 0 failed** |
+| Public demo | `tests/test_demo.py` | 10 passed |
+| **All API tests** | | **104 passed, 0 failed** |
 | Web logic | `web/lib/api.test.ts` | 7 passed |
 | Web build | | Succeeded |
 
@@ -68,6 +69,9 @@ A passing test proves little if it would pass anyway. So each safeguard below wa
 | Second person on an escalation | `test_escalating_analyst_cannot_decide_their_own_escalation` | Failed, as it should |
 | Senior role on an escalation | `test_an_analyst_cannot_decide_a_case_someone_else_escalated` | Failed, as it should |
 | Sign-in on one endpoint | `test_missing_or_wrong_token_gets_401` | Failed, as it should |
+| The visit as the demo's idempotency key | `test_sending_twice_sends_once` | Failed, as it should |
+| Cap on demo visits | `test_new_visits_are_capped` | Failed, as it should |
+| Private tokens on a hosted database | `test_published_tokens_do_not_work_on_a_hosted_database` | Failed, as it should |
 
 **One was missed the first time.** With the senior check removed, the existing test still passed: its analyst had also escalated the case, so the second-person rule stopped them instead. The code was right, but nothing was guarding it. The test in the table was added for that.
 

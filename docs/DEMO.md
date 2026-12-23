@@ -15,6 +15,14 @@ The second command gives you the same fresh data every time, so the demo always 
 
 > Bantay is a simulated instant-transfer system: it moves money with double-entry bookkeeping, proves it cannot pay twice or overdraw under load, holds transfers that look like fraud, and gives analysts a case queue with an audit log. All on invented data.
 
+## For people who do not know fraud work
+
+Open http://localhost:3000/demo and hand someone the keyboard. They get a scam text, send the ₱48,000 it asks for, and the phone says it is being held. Then they decide the case themselves. It takes a minute and needs no sign-in.
+
+Say: "Bantay is what stops the money after you have already fallen for it."
+
+If they ask whether it read the text: it did not. It held the transfer because ₱48,000 is close to the ₱50,000 limit. The rules look at how money moves, so a ₱2,000 scam could get through.
+
 ## Five-minute demo
 
 **1. A normal transfer (30 seconds).** Send money → any two people → `1000` → Send.
@@ -55,7 +63,7 @@ Maria→Ben and Ben→Maria at the same moment would each lock their own sender 
 The insert has foreign keys to both accounts, which take a weak lock on those rows. Two transfers on the same accounts could both hold the weak lock and both wait to upgrade to the strong one. Taking the strong lock first avoids that. My concurrency test caught it.
 
 **Why store the balance instead of summing the entries?**
-You can lock a row; you cannot lock a sum. The stored balance is what `FOR UPDATE` protects. A test checks it always equals the opening balance plus the entries.
+You can lock a row; you cannot lock a sum. The stored balance is what `FOR UPDATE` protects. A test checks it always equals the sum of the entries, opening balance included.
 
 **What if the app code has a bug and tries to overdraw?**
 The database has `CHECK (balance_centavos >= 0)`. The transaction fails and nothing is saved. Tests prove that too.
@@ -73,7 +81,7 @@ Rules are explainable and repeatable: the analyst sees exactly why. There is als
 A hold decision must be the same for the same input and explainable afterwards, and transfer data includes text a fraudster controls. So the language model is limited to drafting a case summary for the analyst: off by default, reads only facts already on the page, never acts, and falls back to a template.
 
 **How do you know who took an action?**
-From the sign-in token. Each analyst has one, the database keeps only its hash, and every endpoint except the health check needs it. The tokens are fixed and public because the data is invented. A real system would use an identity provider with expiry and a second factor.
+From the sign-in token. Each analyst has one, the database keeps only its hash, and every endpoint except the health check and the public demo needs it. The tokens are fixed and public because the data is invented. A real system would use an identity provider with expiry and a second factor.
 
 **What would you do next?**
 An identity provider, a separate database role that cannot remove the triggers, a connection pool, and a second person on large releases. The threat model lists what is not defended yet.
