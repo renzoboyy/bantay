@@ -24,13 +24,14 @@ Set these in the environment, or in a `.env` file next to `docker-compose.yml`, 
 | --- | --- | --- | --- |
 | `DATABASE_URL` | API, seed | The local database | Where the data is |
 | `CORS_ORIGINS` | API | `http://localhost:3000` | Web addresses allowed to call the API, separated by commas |
+| `BANTAY_ANALYST_TOKENS` | Seed | The published tokens if `DATABASE_URL` is not set, otherwise random ones nobody knows | Sign-in tokens for Andrea, Miguel and Sofia, separated by commas |
 | `NEXT_PUBLIC_API_URL` | Web | `http://localhost:8000` | Where the browser finds the API. Fixed when the web UI is built |
 | `BANTAY_LLM_SUMMARY` | API | `0` | `1` lets a language model draft case summaries |
 | `ANTHROPIC_API_KEY` | API | None | Needed only when the setting above is `1` |
 | `BANTAY_SUMMARY_MODEL` | API | See `app/summary.py` | Which model drafts them |
 | `TEST_DATABASE_URL` | Tests | `bantay_test`, locally | Erased at the start of every test run, so never point it at real data |
 
-Docker Compose passes on only the two summary settings, `BANTAY_LLM_SUMMARY` and `ANTHROPIC_API_KEY`. The others need a line in `docker-compose.yml`.
+Docker Compose sets `BANTAY_ANALYST_TOKENS` to the published tokens, and passes on the two summary settings, `BANTAY_LLM_SUMMARY` and `ANTHROPIC_API_KEY`. The others need a line in `docker-compose.yml`.
 
 ## Is it healthy?
 

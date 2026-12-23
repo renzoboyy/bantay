@@ -240,6 +240,7 @@ erDiagram
     cases ||--|{ case_events : "is logged in"
     analysts |o--o{ case_events : "acts in"
     transfers ||--o{ scores : "is scored by"
+    accounts ||--o| demo_visits : "belongs to"
 
     institutions {
         bigint id PK
@@ -304,6 +305,12 @@ erDiagram
         text model_version
         real score "0 to 1"
         jsonb factors
+        timestamptz created_at
+    }
+    demo_visits {
+        uuid id PK "also the transfer's idempotency key"
+        bigint sender_id FK, UK
+        bigint receiver_id FK, UK
         timestamptz created_at
     }
 ```
@@ -392,7 +399,7 @@ The browser talks to the API directly; the web container only serves the pages. 
 
 Marked in the code as `shortcut:` comments.
 
-- **Demo tokens are fixed and public.** The three analyst tokens are in the README and `.env.example` on purpose, because the data is synthetic. There is no expiry, rotation, rate limiting or per-user sign-up; real use would need all of them, and an identity provider.
+- **Demo tokens are fixed and public, on a local copy.** A hosted database gets private ones. The three analyst tokens are in the README and `.env.example` on purpose, because the data is synthetic. There is no expiry, rotation, rate limiting or per-user sign-up; real use would need all of them, and an identity provider.
 - **No connection pool.** One connection per request.
 - **The suspense account is one row.** Every hold and every decision updates it, so under very heavy fraud volume it would become a bottleneck.
 - **Cases have no deadline.** The queue lists unresolved cases oldest first and shows how long each has waited; nothing is released or rejected automatically.

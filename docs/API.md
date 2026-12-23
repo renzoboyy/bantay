@@ -4,7 +4,7 @@ Base address when run locally: `http://localhost:8000`. Requests and responses a
 
 ## Signing in
 
-Every endpoint except `GET /health` needs an analyst token:
+Every endpoint except `GET /health` and the [demo](#the-demo) needs an analyst token:
 
 ```
 Authorization: Bearer demo-andrea-token-0001
@@ -124,3 +124,15 @@ A blank note is refused (422). Any action on a closed case is refused (409). The
 | `mule_chains` | Money received and 80% to 100% of it sent on within 10 minutes |
 | `held_by_institution_pair` | Count and total now held, by sender and receiver institution |
 | `watchlist` | The 20 completed transfers with the highest score |
+
+### The demo
+
+No token. The visit `id` in the first answer is the only key to a visit, and it reaches nothing but that visitor's own two accounts and case.
+
+| Method and path | Does |
+| --- | --- |
+| `POST /demo` | Opens two accounts, one holding ₱50,000, and returns the visit. `429` when 30 visits started in the last minute or 1,000 in the last day |
+| `POST /demo/{id}/send` | Sends ₱48,000, which the near-limit rule holds. Sending again returns the same transfer |
+| `POST /demo/{id}/decide` | `{"action": "reject"}` or `{"action": "release"}`. The note is written by the server. Deciding again returns what was already decided |
+
+All three answer with the visit: `id`, `balance_centavos`, `amount_centavos` and `case`, which is empty until the money is sent. An unknown id gets `404`.

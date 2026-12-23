@@ -123,6 +123,17 @@ The advisory fraud score. **Append-only.** A new model adds rows and does not re
 | `factors` | JSONB | Up to three things that raised it: `feature`, `text`, `push` | |
 | `created_at` | TIMESTAMPTZ | | Default now |
 
+## demo_visits
+
+One row for each run of the public demo.
+
+| Column | Type | Meaning | Rules |
+| --- | --- | --- | --- |
+| `id` | UUID | The visitor's only key to the visit, and the idempotency key of its one transfer | Primary key, random |
+| `sender_id` | BIGINT | The visitor's own account | → `accounts`, unique |
+| `receiver_id` | BIGINT | The scammer's account in this visit | → `accounts`, unique |
+| `created_at` | TIMESTAMPTZ | Used to cap new visits | Default now |
+
 ## Indexes
 
 Beyond primary keys and unique constraints:
