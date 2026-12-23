@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -39,7 +40,7 @@ class CaseAction(BaseModel):
     note: str = Field(max_length=2000)
 
 
-class DemoDecision(BaseModel):
+class WalletDecision(BaseModel):
     action: Literal["release", "reject"]
 
 
@@ -71,7 +72,9 @@ def health(conn=Depends(get_conn)):
 def list_accounts(_: Analyst, conn=Depends(get_conn)):
     return conn.execute(
         "SELECT a.id, a.holder_name, a.balance_centavos, i.name AS institution"
-        " FROM accounts a JOIN institutions i ON i.id = a.institution_id WHERE a.kind = 'customer' ORDER BY a.id"
+        " FROM accounts a JOIN institutions i ON i.id = a.institution_id WHERE a.kind = 'customer'"
+        # Every visitor to the wallet opens seven or more; in this list they would bury the rest.
+        " AND NOT EXISTS (SELECT 1 FROM demo_accounts d WHERE d.account_id = a.id) ORDER BY a.id"
     ).fetchall()
 
 
@@ -189,40 +192,59 @@ def act_on_case(analyst: Analyst, case_id: Id, body: CaseAction, conn=Depends(ge
         raise HTTPException(422, str(e))
 
 
-# The public demo (R10). No sign-in: the visit id is unguessable and reaches only that visitor's own accounts and case.
+# The wallet (R10). No sign-in: the visit id is unguessable and reaches only that visitor's own accounts and cases.
+# One place turns its errors into answers, because every endpoint here can raise the same two.
 
 
-@app.post("/demo", status_code=201)
-def start_demo(conn=Depends(get_conn)):
+@app.exception_handler(demo.Busy)
+def busy(_, e):
+    return JSONResponse({"detail": str(e)}, 429)
+
+
+@app.exception_handler(demo.NotYours)
+def not_yours(_, e):
+    return JSONResponse({"detail": str(e)}, 404)
+
+
+def scored(conn, run):
+    """The run with its case, if it was held. Scored first, because the case carries the score."""
+    if run["transfer"]:
+        record_score(conn, run["transfer"]["id"])
+    return {**run, "case": run["transfer"] and demo.case_of(conn, run["transfer"]["id"])}
+
+
+@app.post("/wallet", status_code=201)
+def open_wallet(conn=Depends(get_conn)):
+    return demo.start(conn)
+
+
+@app.get("/wallet/{visit_id}")
+def read_wallet(visit_id: UUID, account_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None, conn=Depends(get_conn)):
+    return demo.wallet(conn, visit_id, account_id)
+
+
+@app.post("/wallet/{visit_id}/transfers")
+def send_from_wallet(visit_id: UUID, req: TransferRequest, conn=Depends(get_conn)):
     try:
-        return demo.start(conn)
-    except demo.Busy as e:
-        raise HTTPException(429, str(e))
+        run = demo.send(conn, visit_id, req.idempotency_key, req.from_account_id, req.to_account_id, req.amount_centavos)
+    except ledger.IdempotencyConflict as e:
+        raise HTTPException(409, str(e))
+    return scored(conn, run)
 
 
-def current_visit(visit_id: UUID, conn=Depends(get_conn)):
-    found = demo.find(conn, visit_id)
-    if found is None:
-        raise HTTPException(404, "This demo has ended. Start a new one.")
-    return found
+@app.post("/wallet/{visit_id}/attacks/{kind}", status_code=201)
+def open_attack(visit_id: UUID, kind: Literal["split", "mule", "burst"], conn=Depends(get_conn)):
+    return demo.open_attack(conn, visit_id, kind)
 
 
-Visit = Annotated[dict, Depends(current_visit)]
+@app.post("/wallet/{visit_id}/burst/{account_id}")
+def send_burst(visit_id: UUID, account_id: Id, conn=Depends(get_conn)):
+    return [scored(conn, run) for run in demo.burst(conn, visit_id, account_id)]
 
 
-@app.post("/demo/{visit_id}/send")
-def send_in_demo(visit: Visit, conn=Depends(get_conn)):
-    record_score(conn, demo.send(conn, visit)["id"])
-    return demo.state(conn, visit)
-
-
-@app.post("/demo/{visit_id}/decide")
-def decide_in_demo(visit: Visit, body: DemoDecision, conn=Depends(get_conn)):
+@app.post("/wallet/{visit_id}/cases/{case_id}")
+def decide_in_wallet(visit_id: UUID, case_id: Id, body: WalletDecision, conn=Depends(get_conn)):
     try:
-        return demo.decide(conn, visit, body.action)
-    except cases.CaseNotFound as e:
-        raise HTTPException(404, str(e))
+        return demo.decide(conn, visit_id, case_id, body.action)
     except cases.NotAllowed as e:  # an analyst escalated it from the real queue
         raise HTTPException(403, str(e))
-    except cases.CaseClosed:  # pressed again after a lost reply: show what was already decided
-        return demo.state(conn, visit)

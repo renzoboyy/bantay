@@ -114,18 +114,26 @@ CREATE TABLE scores (
 
 CREATE INDEX ON scores (score DESC);
 
--- One row per run of the public demo (R10). The id is the visitor's only key to it, and the idempotency key of its one transfer.
+-- One row per visitor to the wallet (R10). The id is their only key to it.
 CREATE TABLE demo_visits (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    sender_id   BIGINT NOT NULL UNIQUE REFERENCES accounts(id),
-    receiver_id BIGINT NOT NULL UNIQUE REFERENCES accounts(id),
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX ON demo_visits (created_at);
 
--- Who the audit log names when a demo visitor decides. No token hashes to 'none', so nobody can sign in as them.
-INSERT INTO analysts (name, role, token_hash) VALUES ('Demo visitor', 'analyst', 'none');
+-- The accounts a visitor may reach. me: their wallet. attack: a fresh account to try an attack from.
+-- payer: sent a mule account its money.
+CREATE TABLE demo_accounts (
+    account_id BIGINT PRIMARY KEY REFERENCES accounts(id),
+    visit_id   UUID NOT NULL REFERENCES demo_visits(id),
+    role       TEXT NOT NULL CHECK (role IN ('me', 'attack', 'payer', 'contact', 'scammer'))
+);
+
+CREATE INDEX ON demo_accounts (visit_id);
+
+-- Who the audit log names when a visitor to the wallet decides. No token hashes to 'none', so nobody can sign in as them.
+INSERT INTO analysts (name, role, token_hash) VALUES ('Wallet visitor', 'analyst', 'none');
 
 -- History is never edited or deleted, even by a bug or a careless query. Corrections are new rows.
 CREATE FUNCTION forbid_change() RETURNS trigger AS $$
