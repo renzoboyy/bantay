@@ -4,7 +4,7 @@ For analysts and seniors who work the queue. To install and start Bantay, see th
 
 ## Sign in
 
-Open http://localhost:3000 and paste your analyst token. The demo tokens are in the README. You stay signed in until you close the tab or press **Sign out**.
+Open http://localhost:3000/cases and paste your analyst token. The demo tokens are in the README. You stay signed in until you close the tab or press **Sign out**.
 
 | | Analyst | Senior |
 | --- | --- | --- |

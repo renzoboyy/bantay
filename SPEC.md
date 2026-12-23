@@ -31,7 +31,7 @@ Maria sends ₱5,000 to Ben.
 | R7 | Supervisor dashboard for seniors: fan-in receivers, mule chains, held amounts by institution pair, watchlist | 4 |
 | R8 | ML score with top-factor explanations, in shadow mode (it never holds a transfer) | 4 |
 | R9 | Look up an account's balance, transfers and cases, and search transfers by person, status, amount and date | 5 |
-| R10 | A public demo without sign-in: a visitor falls for a scam text, the transfer is held, and they decide the case on their own copy of the data | 6 |
+| R10 | A public wallet without sign-in: a visitor sends money on their own copy of the data, sees each step the ledger took, decides what is held, and can try four attacks | 6 |
 
 ## Rules and assumptions
 
@@ -41,7 +41,8 @@ Maria sends ₱5,000 to Ben.
 - Opening balances come through the ledger from a system `funding` account, in pieces of at most ₱50,000, so every centavo has entries behind it. Funding skips the fraud rules, and fraud facts ignore transfers sent from system accounts.
 - A refusal after the idempotency key is claimed (insufficient funds) is saved with status `refused`. A retry with the same key gets the same refusal; only a new manual send (a new key) can try again. Refused attempts count toward velocity, and the reason text says so.
 - Rolling sum rule: a transfer is held when the sender's total over the last 10 minutes, including this one, is ₱100,000 or more. Completed and held transfers count; refused ones do not.
-- A demo visitor gets two accounts of their own, one transfer and one decision, all on the real ledger. They cannot type anything that is stored, because the audit log cannot be edited.
+- A wallet visitor gets accounts of their own on the real ledger, up to 100 transfers and 20 attacks. They cannot type anything that is stored, because the audit log cannot be edited.
+- The steps shown for a transfer are noted by the ledger while it runs. The page replays them slowly and shows the real time beside them.
 - The published analyst tokens are created only in a local database. A hosted one gets private tokens, or none that anyone knows.
 - "Institutions" are simulated banks and e-wallets inside Bantay. There is no connection to real ones.
 

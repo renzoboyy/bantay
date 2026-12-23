@@ -131,7 +131,7 @@ export default function SendMoney() {
             ) : (
               <>
                 <p>
-                  {peso(sent.transfer.amount_centavos)} left the sender and is held for review. It is in the <Link href="/">case queue</Link>.
+                  {peso(sent.transfer.amount_centavos)} left the sender and is held for review. It is in the <Link href="/cases">case queue</Link>.
                 </p>
                 <ul className="reasons">
                   {sent.transfer.flags.map((f) => (

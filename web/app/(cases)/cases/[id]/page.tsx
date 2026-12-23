@@ -79,7 +79,7 @@ function CaseView({ id }: { id: string }) {
   if (!found)
     return loaded.error ? (
       <p className="error" role="alert">
-        {loaded.error} <Link href="/">Back to the queue</Link>
+        {loaded.error} <Link href="/cases">Back to the queue</Link>
       </p>
     ) : (
       <p className="hint">Loading case {id}…</p>
@@ -99,7 +99,7 @@ function CaseView({ id }: { id: string }) {
 
   return (
     <>
-      <Link className="back" href="/">
+      <Link className="back" href="/cases">
         Back to the queue
       </Link>
       <header className="case-head">

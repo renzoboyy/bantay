@@ -9,19 +9,23 @@ docker compose up --build
 docker compose exec api python -m scripts.seed
 ```
 
-The second command gives you the same fresh data every time, so the demo always looks the same. Open http://localhost:3000 and http://localhost:8000/docs in two tabs. Sign in with Andrea's token, `demo-andrea-token-0001`. All three demo tokens are in the README and `.env.example`; they are public on purpose, because the data is synthetic.
+The second command gives you the same fresh data every time, so the demo always looks the same. Open http://localhost:3000/cases and http://localhost:8000/docs in two tabs. Sign in with Andrea's token, `demo-andrea-token-0001`. All three demo tokens are in the README and `.env.example`; they are public on purpose, because the data is synthetic.
 
 ## The one-sentence pitch
 
 > Bantay is a simulated instant-transfer system: it moves money with double-entry bookkeeping, proves it cannot pay twice or overdraw under load, holds transfers that look like fraud, and gives analysts a case queue with an audit log. All on invented data.
 
-## For people who do not know fraud work
+## Start here: the wallet
 
-Open http://localhost:3000/demo and hand someone the keyboard. They get a scam text, send the ₱48,000 it asks for, and the phone says it is being held. Then they decide the case themselves. It takes a minute and needs no sign-in.
+Open http://localhost:3000. It needs no sign-in, and it works for people who know nothing about fraud.
 
-Say: "Bantay is what stops the money after you have already fallen for it."
+1. **Send ₱500 to Paulo.** Bantay slides in and shows what it did. Say: "This is a normal wallet. Bantay checks every transfer inside it, and most just go through."
+2. **Open the inbox and fall for the scam.** Say: "₱48,000 left my balance, but the scammer does not have it. Bantay is what stops the money after you have already fallen for it." Then decide it.
+3. **Hand over the keyboard.** Point at **Try to beat it**. "20 at once" is the best one to end on: 20 transfers, money for 10, and the balance stops at exactly zero.
 
-If they ask whether it read the text: it did not. It held the transfer because ₱48,000 is close to the ₱50,000 limit. The rules look at how money moves, so a ₱2,000 scam could get through.
+For a technical listener, open any step. It shows the real line of code and the test that guards it. The steps are the ledger's own notes from that transfer, played back slowly; the real time is beside them.
+
+If they ask whether it read the scam message: it did not. It held the transfer because ₱48,000 is close to the ₱50,000 limit. The rules look at how money moves, so a ₱2,000 scam could get through.
 
 ## Five-minute demo
 
@@ -81,7 +85,7 @@ Rules are explainable and repeatable: the analyst sees exactly why. There is als
 A hold decision must be the same for the same input and explainable afterwards, and transfer data includes text a fraudster controls. So the language model is limited to drafting a case summary for the analyst: off by default, reads only facts already on the page, never acts, and falls back to a template.
 
 **How do you know who took an action?**
-From the sign-in token. Each analyst has one, the database keeps only its hash, and every endpoint except the health check and the public demo needs it. The tokens are fixed and public because the data is invented. A real system would use an identity provider with expiry and a second factor.
+From the sign-in token. Each analyst has one, the database keeps only its hash, and every endpoint except the health check and the wallet needs it. The tokens are fixed and public because the data is invented. A real system would use an identity provider with expiry and a second factor.
 
 **What would you do next?**
 An identity provider, a separate database role that cannot remove the triggers, a connection pool, and a second person on large releases. The threat model lists what is not defended yet.

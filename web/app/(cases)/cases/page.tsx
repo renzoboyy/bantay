@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { age, peso } from "@/lib/api";
 import { useTitle } from "@/lib/hooks";
-import { useQueue } from "./layout";
+import { useQueue } from "../layout";
 
 const HEADLINE = { open: "waiting for a decision", escalated: "waiting for a senior", released: "released to receivers", rejected: "returned to senders" };
 

@@ -15,7 +15,7 @@ What Bantay must do, what "done" means for each point, and where to find the pro
 | R7 | Dashboard for seniors, across institutions | `dashboard.py` | Done |
 | R8 | Fraud score with its top factors, advisory only | `score.py`, `scripts/train.py` | Done |
 | R9 | Look up any account's history, and search transfers | `lookup.py` | Done |
-| R10 | A public demo where a visitor sends the money and decides the case | `demo.py` | Done |
+| R10 | A public wallet where a visitor sends money, sees each step, decides what is held and tries four attacks | `demo.py` | Done |
 
 ### R1 Double-entry
 
@@ -108,16 +108,19 @@ What Bantay must do, what "done" means for each point, and where to find the pro
 | Results are newest first and come in pages | `test_search_lists_customer_transfers_newest_first`, `test_search_pages` |
 | System accounts are not shown as customers | `test_system_and_unknown_accounts_are_404` |
 
-### R10 Public demo
+### R10 Public wallet
 
 | Accepted when | Proved by |
 | --- | --- |
+| An ordinary transfer goes through and shows every step | `test_an_ordinary_transfer_goes_through_and_shows_every_step` |
+| The steps stop where the ledger stopped | `test_the_steps_stop_where_the_ledger_stopped` |
 | The scam transfer is held, and rejecting it returns the money | `test_the_scam_is_held_and_rejecting_returns_the_money` |
 | Releasing it really delivers the money | `test_releasing_really_delivers_the_money` |
-| Pressing Send again sends once | `test_sending_twice_sends_once` |
-| Visitors at the same time never see each other's case | `test_visitors_at_the_same_time_never_meet`, `test_an_unknown_visit_reaches_nothing` |
-| A visitor cannot store their own words | `test_a_visitor_can_only_release_or_reject_a_sent_transfer_and_never_write_text` |
-| New visits are capped | `test_new_visits_are_capped` |
+| Each attack fails | `test_a_retry_after_a_lost_reply_is_charged_once`, `test_splitting_is_caught_by_the_total`, `test_passing_money_straight_on_is_held_every_time`, `test_twenty_at_once_never_overspends` |
+| A visitor reaches only their own accounts and cases | `test_a_visitor_cannot_reach_anyone_elses_money_or_cases`, `test_visitors_at_the_same_time_never_meet` |
+| A visitor cannot store their own words | `test_a_visitor_can_only_release_or_reject_and_never_write_text` |
+| Visits, transfers and attacks are capped | `test_new_visits_are_capped`, `test_transfers_and_attacks_are_capped_per_visit` |
+| The code shown on the page is the real code | `web/lib/steps.test.ts` |
 
 ## Non-functional requirements
 
@@ -125,7 +128,7 @@ What Bantay must do, what "done" means for each point, and where to find the pro
 | --- | --- | --- | --- |
 | N1 | Correct under load | No overdraft, double payment or deadlock with simultaneous requests | R2 and R3 tests |
 | N2 | Fast enough | A transfer takes under 50 ms at the 95th percentile with 8 connections | 5.3 ms, see [TEST_PLAN.md](TEST_PLAN.md#speed) |
-| N3 | Secure by default | Every endpoint except the health check and the demo needs a token | `test_missing_or_wrong_token_gets_401`, [THREAT_MODEL.md](THREAT_MODEL.md) |
+| N3 | Secure by default | Every endpoint except the health check and the wallet needs a token | `test_missing_or_wrong_token_gets_401`, [THREAT_MODEL.md](THREAT_MODEL.md) |
 | N4 | Accountable | Each decision has a name, a time and a note, and cannot be edited | `test_history_cannot_be_edited_deleted_or_emptied` |
 | N5 | Explainable | Each hold has a reason a person can read | R5 tests |
 | N6 | Easy to run | One command, with only Docker installed | [README](../README.md#run-it) |

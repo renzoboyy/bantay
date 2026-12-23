@@ -1,0 +1,901 @@
+/* The front page: a customer's e-wallet, bright blue, with Bantay sliding in beside it in its own green. */
+.stage {
+  --blue: #2447f0;
+  --deep: #1730ae;
+  --sky: #e3eafd;
+  --mist: #f3f6ff;
+  --night: #121a3a;
+  --slate: #535e85;
+  --rule: #d9e0f5;
+  --sun: #ffc23d;
+  --panel: min(34rem, 46vw);
+  color-scheme: light;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--sky);
+  color: var(--night);
+}
+
+.stage > * {
+  transition: margin-right 0.6s var(--settle);
+}
+
+.watching > :not(.bantay) {
+  margin-right: var(--panel);
+}
+
+.stage button {
+  border: 0;
+  color: inherit;
+}
+
+.stage ::selection {
+  background: var(--sun);
+  color: var(--night);
+}
+
+.stage :focus-visible {
+  outline-color: var(--blue);
+}
+
+.stage :is(h1, h2):focus {
+  outline: none;
+}
+
+.stage > header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+.stage > header p {
+  margin-right: auto;
+}
+
+.stage > header > :not(p) {
+  white-space: nowrap;
+}
+
+.stage > header button {
+  padding: 0;
+  background: none;
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-color: var(--slate);
+  text-underline-offset: 0.2em;
+}
+
+.stage > main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(2.375rem, auto);
+  justify-items: center;
+  gap: 0.875rem;
+  padding: 0 1.25rem 1.25rem;
+  min-height: 0;
+}
+
+.cue {
+  font-weight: 600;
+}
+
+.stage .reopen {
+  background: var(--sash);
+  color: #fff;
+}
+
+/* The phone */
+.phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 23.5rem;
+  max-width: 100%;
+  height: 100%;
+  max-height: 50rem;
+  overflow: hidden;
+  border: 0.625rem solid #0d1229;
+  border-radius: 3rem;
+  background: #fff;
+  box-shadow: 0 2rem 3.5rem -1.5rem #17308f73;
+}
+
+.phone .status {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 1.625rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.stage .side {
+  padding: 0.5rem 1rem;
+  border-radius: 0;
+  background: var(--sun);
+  color: var(--night);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.screen {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1.25rem 1.5rem;
+  scrollbar-width: none;
+  animation: arrive 0.35s var(--settle);
+}
+
+@keyframes arrive {
+  from {
+    transform: translateX(1.25rem);
+  }
+}
+
+.phone h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.phone h2 {
+  margin: 1.375rem 0 0.625rem;
+  font-weight: 700;
+}
+
+.phone strong {
+  font-weight: 700;
+}
+
+.phone small,
+.phone .hint {
+  color: var(--slate);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-bottom: 0.625rem;
+}
+
+.top button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.phone button:hover {
+  background: var(--mist);
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.125rem 1.25rem 1.25rem;
+  border-radius: 1.5rem;
+  background: var(--blue);
+  color: #fff;
+}
+
+.card > * {
+  position: relative;
+}
+
+.phone .card small {
+  color: #dbe3ff;
+}
+
+.card .amount {
+  display: block;
+  margin: 0.125rem 0 1.125rem;
+  font-size: 2.125rem;
+  line-height: 1.2;
+}
+
+.card button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  border-radius: 1.5rem;
+  background: #fff;
+  color: var(--deep);
+}
+
+.wave {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 58%;
+  fill: #ffffff1f;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.people button {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  padding: 0.375rem 0;
+  border-radius: 0.875rem;
+  font-size: 0.8125rem;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: #dbe4ff;
+  color: #1730ae;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.avatar[data-tint="1"] {
+  background: #ffe7b0;
+  color: #6b4700;
+}
+
+.avatar[data-tint="2"] {
+  background: #ffd9d2;
+  color: #8c2412;
+}
+
+.avatar[data-tint="3"] {
+  background: #cdf0ea;
+  color: #0b564b;
+}
+
+.avatar[data-tint="4"] {
+  background: #ecdcff;
+  color: #55259a;
+}
+
+.rows li > * {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5625rem 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.rows li > button {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  width: calc(100% + 1rem);
+  border-radius: 0.875rem;
+}
+
+.rows .avatar + span {
+  flex: 1;
+  min-width: 0;
+}
+
+.rows .avatar + span > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone .rows .none {
+  color: var(--slate);
+  font-weight: 500;
+}
+
+.dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: #e0341a;
+}
+
+.bubble {
+  display: grid;
+  gap: 0.625rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.125rem;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.375rem;
+  background: var(--mist);
+}
+
+.stage .pay {
+  width: 100%;
+  min-height: 3.25rem;
+  margin-top: 0.875rem;
+  border-radius: 1.625rem;
+  background: var(--blue);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.stage .pay:hover {
+  background: var(--deep);
+}
+
+.stage .plain {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.5rem;
+  border-radius: 1.5rem;
+  color: var(--blue);
+}
+
+.to {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 1.25rem;
+  background: var(--mist);
+}
+
+.big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: 1.75rem 0 0.25rem;
+  border-bottom: 2px solid var(--rule);
+  font-size: 2.5rem;
+  color: var(--night);
+}
+
+.big:focus-within {
+  border-color: var(--blue);
+}
+
+.big input {
+  width: 100%;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.stage .big input:focus {
+  outline: none;
+}
+
+.big input::placeholder {
+  color: #7f8ab0;
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.375rem;
+  margin: 1.125rem 0 0.5rem;
+}
+
+.quick button {
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: 1.375rem;
+  background: var(--mist);
+  font-size: 0.875rem;
+}
+
+.phone .quick button:hover {
+  background: var(--sky);
+}
+
+.problem {
+  margin-top: 0.875rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: #ffe9e5;
+  color: #8c2412;
+  font-weight: 600;
+}
+
+.outcome {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 100%;
+  gap: 0.625rem;
+  text-align: center;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: #cdf0ea;
+  color: #0b564b;
+  font-size: 1.75rem;
+}
+
+.mark.flag {
+  background: #ffe7b0;
+  color: #6b4700;
+}
+
+.mark.stop {
+  background: #ffd9d2;
+  color: #8c2412;
+}
+
+.ripple {
+  width: 6rem;
+  height: 0.25rem;
+  margin-top: 0.75rem;
+  border-radius: 0.125rem;
+  background: linear-gradient(90deg, var(--rule) 35%, var(--blue) 50%, var(--rule) 65%) 0 0 / 300% 100%;
+  animation: ripple 1.2s linear infinite;
+}
+
+@keyframes ripple {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.splash {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: var(--blue);
+  color: #fff;
+  text-align: center;
+}
+
+.splash > :not(.wave) {
+  position: relative;
+}
+
+.splash h1 {
+  font-size: 2rem;
+}
+
+.splash .pay {
+  background: #fff;
+  color: var(--deep);
+}
+
+.splash video {
+  width: 100%;
+  margin-top: 1rem;
+  border-radius: 0.75rem;
+}
+
+/* Only a slow start needs explaining. */
+.splash .slow {
+  animation: late 0.3s 3s backwards;
+}
+
+@keyframes late {
+  from {
+    visibility: hidden;
+  }
+}
+
+.phone nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0.375rem 1rem 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.phone nav button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  border-radius: 0.875rem;
+  color: var(--slate);
+  font-size: 0.75rem;
+}
+
+.phone nav button[aria-current] {
+  color: var(--blue);
+}
+
+.phone nav .dot {
+  position: absolute;
+  top: 0.25rem;
+  left: calc(50% + 0.5rem);
+}
+
+/* Bantay */
+.bantay {
+  position: fixed;
+  z-index: 2;
+  inset: 0 0 0 auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: var(--panel);
+  background: #12382f;
+  color: #dce9e4;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.6s var(--settle),
+    visibility 0.6s;
+}
+
+.watching .bantay {
+  transform: none;
+  visibility: visible;
+}
+
+.stage .bantay :focus-visible {
+  outline-color: #ffc23d;
+}
+
+.bantay .bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.75rem 1.5rem;
+}
+
+.bar strong {
+  margin-right: auto;
+  font-size: 1.375rem;
+  letter-spacing: -0.025em;
+  color: #fff;
+}
+
+.bar a {
+  font-size: 0.8125rem;
+}
+
+.bar button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+
+.bantay button:hover {
+  background: #ffffff1a;
+}
+
+.tape {
+  overflow-y: auto;
+  padding: 0 1.5rem 1.25rem;
+  scrollbar-color: #5b8576 transparent;
+}
+
+/* The verdict stays in view while the steps scroll under it. */
+.tape h2 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0.25rem 0;
+  background: #12382f;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.tape > p {
+  margin-top: 0.125rem;
+}
+
+.bantay code {
+  display: block;
+  margin: 0.375rem 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: 4px;
+  background: #0a251e;
+  color: #f1f7f4;
+  font:
+    0.8125rem/1.5 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.bantay small {
+  color: #b3cbc2;
+}
+
+.steps {
+  margin-top: 0.875rem;
+}
+
+.steps > li {
+  padding: 0.125rem 0;
+  animation: land 0.4s var(--settle);
+}
+
+@keyframes land {
+  from {
+    transform: translateY(0.5rem);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.steps summary,
+.steps > li > div {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  color: #fff;
+  list-style: none;
+  cursor: pointer;
+}
+
+.steps > li > div {
+  cursor: auto;
+}
+
+.steps summary::-webkit-details-marker {
+  display: none;
+}
+
+.steps summary svg:last-child {
+  color: #8fb0a5;
+}
+
+.steps details[open] summary svg:last-child {
+  rotate: 180deg;
+}
+
+.steps details > :not(summary),
+.steps table,
+.gauges {
+  margin-left: 2.25rem;
+}
+
+.steps details small {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.steps svg:first-child {
+  color: #8fd6bf;
+}
+
+.steps .flag svg:first-child,
+.steps .stop svg:first-child {
+  color: #ffc23d;
+}
+
+.steps table {
+  width: calc(100% - 2.25rem);
+}
+
+.steps td {
+  border-color: #ffffff29;
+}
+
+.steps tr:hover {
+  background: none;
+}
+
+.gauges {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.125rem 0 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.gauges li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.125rem 1rem;
+}
+
+.gauges i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(#8fd6bf, #8fd6bf) 0 / calc(var(--part) * 100%) 100% no-repeat #ffffff24;
+}
+
+.gauges .fired {
+  color: #ffd57a;
+  font-weight: 600;
+}
+
+.gauges .fired i {
+  background-image: linear-gradient(#ffc23d, #ffc23d);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.375rem;
+  margin: 1rem 0;
+}
+
+.tiles li {
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  border: 1px solid #ffffff2e;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.tiles .sent {
+  background: #8fd6bf;
+  color: #0b211b;
+}
+
+.tiles .held {
+  background: #ffc23d;
+  color: #2b1d00;
+}
+
+.tiles .refused {
+  border-style: dashed;
+  border-color: #8fb0a5;
+}
+
+.foot {
+  padding: 0.875rem 1.5rem 1.25rem;
+  background: #0d2c25;
+}
+
+.foot h3 {
+  margin-bottom: 0.625rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.foot [role="alert"] {
+  margin-bottom: 0.625rem;
+  font-weight: 600;
+  color: #ffd57a;
+}
+
+.attacks,
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.attacks button {
+  padding: 0.5rem 0.75rem;
+  background: #1c4a3f;
+  text-align: left;
+}
+
+.attacks button:hover {
+  background: #265c4f;
+}
+
+.attacks button[aria-pressed="true"] {
+  background: #edf2f0;
+  color: #13251f;
+}
+
+.attacks button[aria-pressed="true"] small {
+  color: #435951;
+}
+
+.choices button {
+  min-height: 3rem;
+  background: #1c4a3f;
+  color: #fff;
+}
+
+.choices .reject {
+  background: #ffc23d;
+  color: #2b1d00;
+}
+
+.choices .reject:hover {
+  background: #ffd57a;
+}
+
+/* On a real phone the wallet is the whole screen, and Bantay slides up from below. */
+@media (max-width: 60rem) {
+  .stage {
+    --panel: 100%;
+  }
+
+  .watching > :not(.bantay) {
+    margin-right: 0;
+  }
+
+  .stage > header {
+    gap: 0.875rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.75rem;
+  }
+
+  .stage > main {
+    gap: 0;
+    padding: 0;
+  }
+
+  .phone {
+    width: min(100%, 34rem);
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .phone .status {
+    display: none;
+  }
+
+  .cue,
+  .stage .reopen {
+    grid-row: 2;
+    width: 100%;
+    padding: 0.625rem 1rem;
+    text-align: center;
+    background: var(--sash);
+    color: #fff;
+    font-size: 0.875rem;
+    max-width: none;
+    border-radius: 0;
+  }
+
+  .bantay {
+    inset: auto 0 0;
+    height: 86dvh;
+    border-radius: 1rem 1rem 0 0;
+    overflow: hidden;
+    transform: translateY(100%);
+  }
+
+  .bantay .bar {
+    padding-left: 1rem;
+  }
+
+  .tape,
+  .foot {
+    padding-inline: 1rem;
+  }
+
+  .tape h2 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage * {
+    animation: none !important;
+  }
+}

@@ -17,9 +17,19 @@ The case page shows a window with three openings: sender, suspense, receiver. Th
 - **Reason before decision.** Why a transfer was held comes above the buttons at every width.
 - **One typeface,** Hanken Grotesk, in a few sizes. Numbers that matter are large; labels stay small and quiet.
 
-## The demo page
+## The wallet
 
-The public demo puts a customer's phone beside the analyst's screen, because most visitors have used a wallet and few have seen a fraud queue. Under 960 px only one side fits, so the visitor changes sides with a button. "Simulation" stays on screen the whole time, and nothing on the page asks for a name, a number or a PIN.
+The front page is a customer's e-wallet with Bantay working inside it, because most people have used a wallet and few have seen a fraud queue.
+
+- **Two brands.** Alon Wallet is bright blue, round and set in Plus Jakarta Sans. Bantay keeps its own green, corners and typeface. If they matched, nobody could tell which part is Bantay.
+- **The wallet comes first.** The panel stays away until the first transfer. It slides in from the side, or up from below on a phone.
+- **One short line for each step.** Opening it shows the real line of code and the test behind it. `web/lib/steps.test.ts` fails if either stops matching the source.
+- **The replay is slow, the numbers are real.** The ledger takes milliseconds, so the panel plays its notes back at a readable speed and says so.
+- **Yellow means look here:** a rule that fired, a hold, a side account.
+- **It is always light.** A wallet app has its own look, so this page does not follow the system's dark mode.
+- "Simulation" stays on screen the whole time, and nothing asks for a name, a number or a PIN.
+
+The styles are in [`web/app/wallet.css`](../web/app/wallet.css).
 
 ## Colours
 
