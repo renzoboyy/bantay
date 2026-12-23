@@ -30,7 +30,7 @@ export default function CasesLayout({ children }: { children: React.ReactNode })
 
   return (
     <QueueContext.Provider value={{ status, cases, reload }}>
-      <div className={pathname === "/" ? "cases at-queue" : "cases"}>
+      <div className={pathname === "/cases" ? "cases at-queue" : "cases"}>
         <section className="queue" aria-label="Case queue">
           <div className="switch" role="group" aria-label="Show cases that are">
             {STATUSES.map((s) => (

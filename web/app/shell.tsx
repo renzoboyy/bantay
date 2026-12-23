@@ -11,7 +11,7 @@ const AnalystContext = createContext<Analyst | null>(null);
 export const useAnalyst = () => useContext(AnalystContext);
 
 const NAV = [
-  { href: "/", label: "Cases", also: "/cases" },
+  { href: "/cases", label: "Cases" },
   { href: "/transfers", label: "Transfers" },
   { href: "/accounts", label: "Accounts" },
   { href: "/dashboard", label: "Patterns", seniorOnly: true },
@@ -52,8 +52,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // The demo is public: no sign-in, and none of the analyst's menu.
-  if (pathname === "/demo") return children;
+  // The wallet is public: no sign-in, and none of the analyst's menu.
+  if (pathname === "/") return children;
 
   if (checking) return <main className="entry" aria-busy="true" />;
 
@@ -83,14 +83,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             The demo tokens are listed in the README. They are public because everyone and every peso here is invented.
           </p>
           <p>
-            No token? <Link href="/demo">Try the one-minute demo</Link>.
+            No token? <Link href="/">Open the wallet</Link> and see Bantay at work.
           </p>
         </form>
       </main>
     );
 
-  const isCurrent = (item: (typeof NAV)[number]) =>
-    pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/")) || (!!item.also && pathname.startsWith(item.also));
+  const isCurrent = (item: (typeof NAV)[number]) => pathname === item.href || pathname.startsWith(item.href + "/");
 
   return (
     <AnalystContext.Provider value={analyst}>
@@ -99,7 +98,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </a>
       <div className="app">
         <header className="rail">
-          <Link href="/" className="brand">
+          <Link href="/cases" className="brand">
             Bantay
           </Link>
           <nav aria-label="Main">
