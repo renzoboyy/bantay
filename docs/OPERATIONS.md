@@ -12,7 +12,7 @@ For whoever runs Bantay. It covers one computer with Docker; [DEPLOY.md](DEPLOY.
 | Reset to fresh demo data | `docker compose exec api python -m scripts.seed` |
 | Stop and delete the data | `docker compose down -v` |
 
-A reset erases every transfer, case and audit entry, and then builds the demo data again. The append-only triggers do not prevent it, because it drops the tables and does not edit them.
+A reset erases every transfer, case and audit entry. It builds the new demo data beside the old and swaps it in at the end, so the app keeps working and a reset that fails changes nothing. The append-only triggers do not prevent it, because it drops the tables and does not edit them. Online, `GET /reset` does the same once a day, see [DEPLOY.md](DEPLOY.md).
 
 The web UI is on port 3000, the API on 8000 and PostgreSQL on 5432. All three answer only to this computer.
 
@@ -25,6 +25,7 @@ Set these in the environment, or in a `.env` file next to `docker-compose.yml`, 
 | `DATABASE_URL` | API, seed | The local database | Where the data is |
 | `CORS_ORIGINS` | API | `http://localhost:3000` | Web addresses allowed to call the API, separated by commas |
 | `BANTAY_ANALYST_TOKENS` | Seed | The published tokens if `DATABASE_URL` is not set, otherwise random ones nobody knows | Sign-in tokens for Andrea, Miguel and Sofia, separated by commas |
+| `CRON_SECRET` | API | None | The secret `GET /reset` asks for. Without it that endpoint is closed |
 | `NEXT_PUBLIC_API_URL` | Web | `http://localhost:8000` | Where the browser finds the API. Fixed when the web UI is built |
 | `BANTAY_LLM_SUMMARY` | API | `0` | `1` lets a language model draft case summaries |
 | `ANTHROPIC_API_KEY` | API | None | Needed only when the setting above is `1` |

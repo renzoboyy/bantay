@@ -232,7 +232,7 @@ def test_published_tokens_do_not_work_on_a_hosted_database(monkeypatch):
     monkeypatch.setenv("BANTAY_ANALYST_TOKENS", "a, b,c")
     assert seed.analyst_tokens() == ["a", "b", "c"]
     monkeypatch.setenv("BANTAY_ANALYST_TOKENS", "a,,c")
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError):
         seed.analyst_tokens()
     monkeypatch.delenv("BANTAY_ANALYST_TOKENS")
     monkeypatch.delenv("DATABASE_URL")

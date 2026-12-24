@@ -41,6 +41,9 @@ class NotYours(Exception):
     pass
 
 
+CLOSED = "This wallet has closed. Start over to get a new one."
+
+
 def start(conn):
     recent, today = conn.execute(
         "SELECT count(*) FILTER (WHERE created_at > now() - interval '1 minute') AS recent, count(*) AS today"
@@ -71,12 +74,15 @@ def _open(conn, visit_id, who, role):
 
 
 def _accounts(conn, visit_id):
-    return conn.execute(
+    found = conn.execute(
         "SELECT a.id, a.holder_name, a.balance_centavos, i.name AS institution, d.role"
         " FROM demo_accounts d JOIN accounts a ON a.id = d.account_id JOIN institutions i ON i.id = a.institution_id"
         " WHERE d.visit_id = %s ORDER BY a.id",
         (visit_id,),
     ).fetchall()
+    if not found:  # the daily reset took it
+        raise NotYours(CLOSED)
+    return found
 
 
 def wallet(conn, visit_id, account_id=None):
@@ -84,7 +90,7 @@ def wallet(conn, visit_id, account_id=None):
     accounts = _accounts(conn, visit_id)
     mine = [a for a in accounts if a["role"] in ("me", "attack") and account_id in (None, a["id"])]
     if not mine:
-        raise NotYours("This wallet has closed. Start over to get a new one.")
+        raise NotYours(CLOSED)
     return {
         "visit_id": visit_id,
         "account": mine[0],
@@ -130,8 +136,6 @@ def case_of(conn, transfer_id):
 def open_attack(conn, visit_id, kind):
     """A new account to try an attack from, set up so the visitor only has to send."""
     accounts = _accounts(conn, visit_id)
-    if not accounts:
-        raise NotYours("This wallet has closed. Start over to get a new one.")
     if sum(a["role"] == "attack" for a in accounts) >= MAX_ATTACKS:
         raise Busy("This wallet has tried every attack many times. Start over to get a new one.")
     _check_room(conn, visit_id, 1)
@@ -165,6 +169,7 @@ def burst(conn, visit_id, account_id):
 
 
 def decide(conn, visit_id, case_id, action):
+    _accounts(conn, visit_id)  # says so if the wallet has closed
     mine = conn.execute(
         "SELECT c.transfer_id FROM cases c JOIN transfers t ON t.id = c.transfer_id"
         " JOIN demo_accounts d ON d.account_id = t.from_account_id WHERE c.id = %s AND d.visit_id = %s",

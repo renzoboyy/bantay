@@ -31,13 +31,13 @@ GitHub Actions runs both on every pull request, and `main` only accepts a change
 
 ## Results
 
-On December 23, 2026:
+On December 24, 2026:
 
 | Suite | File | Tests |
 | --- | --- | --- |
 | Database rules | `tests/test_schema.py` | 7 passed |
 | Transfers | `tests/test_transfer.py` | 6 passed |
-| Safeguards | `tests/test_safeguards.py` | 28 passed |
+| Safeguards | `tests/test_safeguards.py` | 29 passed |
 | Fraud rules | `tests/test_fraud.py` | 13 passed |
 | Cases and audit log | `tests/test_cases.py` | 12 passed |
 | Accounts and search | `tests/test_lookup.py` | 7 passed |
@@ -46,7 +46,8 @@ On December 23, 2026:
 | Training data | `tests/test_generate.py` | 1 passed |
 | Case summary | `tests/test_summary.py` | 5 passed |
 | Public wallet | `tests/test_wallet.py` | 18 passed |
-| **All API tests** | | **112 passed, 0 failed** |
+| Daily reset | `tests/test_reset.py` | 7 passed |
+| **All API tests** | | **120 passed, 0 failed** |
 | Web logic | `web/lib/api.test.ts`, `web/lib/steps.test.ts` | 11 passed |
 | Web build | | Succeeded |
 
