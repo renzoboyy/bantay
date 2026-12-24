@@ -119,6 +119,7 @@ The web UI is on the untrusted side. It hides buttons a person may not use, but 
 | Gap | Why it is acceptable here | What real use needs |
 | --- | --- | --- |
 | Demo tokens are published | The data is invented | An identity provider, expiry, revocation, a second factor |
+| One secret can erase all data | It guards the daily reset, the data is invented, and the endpoint is closed until the secret is set | No such endpoint |
 | No limit on requests or sign-in attempts | Only reachable from this machine | Rate limits, lockout, alerts |
 | No encryption in transit | Traffic never leaves the machine | TLS everywhere, including to the database |
 | Token kept in the browser tab's storage | Forgotten when the tab closes | A cookie that scripts cannot read, plus a content security policy |

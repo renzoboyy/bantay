@@ -4,7 +4,7 @@ Base address when run locally: `http://localhost:8000`. Requests and responses a
 
 ## Signing in
 
-Every endpoint except `GET /health` and the [wallet](#the-wallet) needs an analyst token:
+Every endpoint except `GET /health`, `GET /reset` and the [wallet](#the-wallet) needs an analyst token:
 
 ```
 Authorization: Bearer demo-andrea-token-0001
@@ -30,6 +30,7 @@ The demo tokens are in the [README](../README.md#run-it). The token decides who 
 
 | Method and path | Who | Does |
 | --- | --- | --- |
+| `GET /reset` | The host's daily schedule, with `CRON_SECRET` as its token | Replaces all data with fresh demo data. Closed when `CRON_SECRET` is not set |
 | `GET /health` | Anyone | Answers `{"status": "ok"}` if the database is reachable |
 | `GET /me` | Any analyst | Who the token belongs to |
 | `GET /analysts` | Any analyst | Names and roles |

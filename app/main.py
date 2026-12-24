@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import logging
 import os
 from datetime import date
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app import cases, dashboard, demo, ledger, lookup, score, summary
 from app.db import get_conn
+from scripts import seed
 
 app = FastAPI(title="Bantay", description="A simulated instant-transfer ledger with fraud monitoring. Synthetic data only.")
 
@@ -66,6 +68,17 @@ Analyst = Annotated[dict, Depends(current_analyst)]
 def health(conn=Depends(get_conn)):
     conn.execute("SELECT 1")
     return {"status": "ok"}
+
+
+@app.get("/reset")
+def reset(bearer: Bearer):
+    """Replace all data with fresh demo data. For the host's daily schedule, which can only send a GET with this secret."""
+    secret = os.environ.get("CRON_SECRET")
+    # Closed when no secret is set, so a forgotten setting cannot let a stranger erase the data.
+    if not (secret and bearer and hmac.compare_digest(bearer.credentials.encode(), secret.encode())):
+        raise HTTPException(401, "Only the daily schedule can reset the data.")
+    seed.main()
+    return {"status": "reset"}
 
 
 @app.get("/accounts")

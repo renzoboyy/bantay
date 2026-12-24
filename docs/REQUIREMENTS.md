@@ -120,6 +120,8 @@ What Bantay must do, what "done" means for each point, and where to find the pro
 | A visitor reaches only their own accounts and cases | `test_a_visitor_cannot_reach_anyone_elses_money_or_cases`, `test_visitors_at_the_same_time_never_meet` |
 | A visitor cannot store their own words | `test_a_visitor_can_only_release_or_reject_and_never_write_text` |
 | Visits, transfers and attacks are capped | `test_new_visits_are_capped`, `test_transfers_and_attacks_are_capped_per_visit` |
+| A daily reset clears every visitor's data, and visitors never get an error from it | `test_a_reset_closes_old_wallets_and_new_ones_work`, `test_visitors_during_a_reset_never_get_an_error` |
+| Only the schedule can reset, and a failed reset keeps the data | `test_only_the_schedule_can_reset`, `test_a_reset_that_fails_keeps_the_data` |
 | The code shown on the page is the real code | `web/lib/steps.test.ts` |
 
 ## Non-functional requirements
@@ -128,7 +130,7 @@ What Bantay must do, what "done" means for each point, and where to find the pro
 | --- | --- | --- | --- |
 | N1 | Correct under load | No overdraft, double payment or deadlock with simultaneous requests | R2 and R3 tests |
 | N2 | Fast enough | A transfer takes under 50 ms at the 95th percentile with 8 connections | 5.3 ms, see [TEST_PLAN.md](TEST_PLAN.md#speed) |
-| N3 | Secure by default | Every endpoint except the health check and the wallet needs a token | `test_missing_or_wrong_token_gets_401`, [THREAT_MODEL.md](THREAT_MODEL.md) |
+| N3 | Secure by default | Every endpoint except the health check and the wallet needs a token or, for the reset, a secret | `test_missing_or_wrong_token_gets_401`, [THREAT_MODEL.md](THREAT_MODEL.md) |
 | N4 | Accountable | Each decision has a name, a time and a note, and cannot be edited | `test_history_cannot_be_edited_deleted_or_emptied` |
 | N5 | Explainable | Each hold has a reason a person can read | R5 tests |
 | N6 | Easy to run | One command, with only Docker installed | [README](../README.md#run-it) |

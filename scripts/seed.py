@@ -2,6 +2,7 @@
 
 Run from the repo root:  python -m scripts.seed
 With --if-empty it does nothing when the database already has tables (used when the container starts).
+The new data is built beside the old and swapped in at the end, so visitors never meet a half-filled database.
 Everything here is invented. Institution and holder names do not refer to real banks or people.
 """
 
@@ -16,7 +17,7 @@ from uuid import uuid4
 import psycopg
 
 from app import ledger, score
-from app.db import DEV_URL
+from app.db import DATA_LOCK, DEV_URL
 
 SCHEMA = (Path(__file__).parent.parent / "db" / "schema.sql").read_text(encoding="utf-8")
 INSTITUTIONS = [("Sampaguita Bank", "bank"), ("Narra Savings", "bank"), ("Alon Wallet", "ewallet"), ("Bituin Pay", "ewallet")]
@@ -38,7 +39,7 @@ def analyst_tokens():
     if given := os.environ.get("BANTAY_ANALYST_TOKENS"):
         tokens = [t.strip() for t in given.split(",")]
         if len(tokens) != len(ANALYSTS) or not all(tokens):
-            raise SystemExit(f"BANTAY_ANALYST_TOKENS needs {len(ANALYSTS)} tokens, separated by commas.")
+            raise ValueError(f"BANTAY_ANALYST_TOKENS needs {len(ANALYSTS)} tokens, separated by commas.")
         return tokens
     if "DATABASE_URL" not in os.environ:
         return [token for _, _, token in ANALYSTS]
@@ -50,14 +51,21 @@ OPENING_CENTAVOS = 6_000_000  # every account starts with ₱60,000
 OPENING_TOTAL = OPENING_CENTAVOS * (len(HOLDERS) + 1)  # +1 for the new account in the fraud scenarios
 
 
-def main():
+# Tables without a schema name land in "fresh" on this connection. A pooled address refuses these options, so use a direct one.
+# The timeout: a swap that cannot get its locks gives up and keeps the old data, instead of making every visitor wait.
+BUILD = "-c search_path=fresh -c lock_timeout=10s"
+ONE_RESET = 7105  # any fixed number: two resets at once would build in the same place
+
+
+def main(if_empty=False):
     rng = random.Random(7)  # fixed seed: the same data every run, so demos and screenshots match
-    with psycopg.connect(os.environ.get("DATABASE_URL", DEV_URL), autocommit=True) as conn:
-        if "--if-empty" in sys.argv and conn.execute("SELECT to_regclass('public.accounts')").fetchone()[0]:
+    with psycopg.connect(os.environ.get("DATABASE_URL", DEV_URL), autocommit=True, options=BUILD) as conn:
+        conn.execute("SELECT pg_advisory_lock(%s)", (ONE_RESET,))
+        if if_empty and conn.execute("SELECT to_regclass('public.accounts')").fetchone()[0]:
             print("Database already has data, leaving it as it is.")
             return
-        tokens = analyst_tokens()  # before the drop: a bad setting must not cost the data
-        conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        tokens = analyst_tokens()
+        conn.execute("DROP SCHEMA IF EXISTS fresh CASCADE; CREATE SCHEMA fresh;")  # one may be left from a reset that failed
         conn.execute(SCHEMA)
         with conn.cursor() as cur:
             cur.executemany(
@@ -119,9 +127,13 @@ def main():
         ).fetchall():
             score.record(conn, transfer_id)
 
-        total, held = conn.execute("SELECT count(*), count(*) FILTER (WHERE status = 'held') FROM transfers").fetchone()
+        with conn.transaction():
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (DATA_LOCK,))  # waits for the requests that are running
+            conn.execute("DROP SCHEMA public CASCADE; ALTER SCHEMA fresh RENAME TO public;")
+
+        total, held = conn.execute("SELECT count(*), count(*) FILTER (WHERE status = 'held') FROM public.transfers").fetchone()
         print(f"Seeded {len(ids) + 1} accounts and {total} transfers, {held} of them held for review.")
 
 
 if __name__ == "__main__":
-    main()
+    main(if_empty="--if-empty" in sys.argv)
