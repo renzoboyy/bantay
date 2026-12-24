@@ -399,6 +399,8 @@ flowchart TB
 
 The browser talks to the API directly; the web container only serves the pages. On first start the API fills an empty database with seed data. Every port is published to this computer only. GitHub Actions runs the tests and the production build on each pull request.
 
+[DEPLOY.md](DEPLOY.md) puts the same code online: both apps on Vercel, the database on Neon, and a reset every day.
+
 ## Known limits
 
 Marked in the code as `shortcut:` comments.

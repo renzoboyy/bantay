@@ -49,3 +49,8 @@
 - The panel shows notes the ledger takes while it runs, not an animation made up in the browser. The code and test names on it are checked against the source, so they cannot go stale.
 - Added four attacks because failing to break something is more convincing than being told it is safe. Each starts from a new side account, so earlier tries never change the result.
 - The wallet has its own brand and is not modelled on a real one. A public copy of a real wallet with a scam message in it could be mistaken for the real thing.
+
+## 2026-12-24
+- Built the daily reset for the public wallet. The new data is built beside the old and swapped in at the end, because the first way, wiping and then refilling, would have shown visitors errors and lost everything if it stopped halfway.
+- My first swap deadlocked with visitors' transfers as soon as I tested it under real traffic. Each request now holds a shared lock and the swap waits for them, so a request sees the old data or the new, never both.
+- Changed the hosting plan from Render to Vercel for the API. Render's free service can take about a minute to wake, and nobody waits that long for a portfolio link. Rejected a GitHub Actions schedule for the reset, because GitHub switches it off after 60 days without a commit.
