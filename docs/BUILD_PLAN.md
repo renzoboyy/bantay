@@ -32,7 +32,7 @@ How Bantay gets from a schema to a working, documented system. Each step is one 
 
 ## Deployment
 
-Local only for now (`docker compose up`). `docs/DEPLOY.md` describes a free hosting route for later.
+Live at https://bantay-rosy.vercel.app since 2026-12-25; `docs/DEPLOY.md` describes the hosting. Locally: `docker compose up`.
 
 ## Phase 4 and review fixes (decided 2026-11-22)
 

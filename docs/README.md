@@ -19,7 +19,7 @@ The documents follow the stages of the project's life, from the problem to runni
 | Use | [User manual](USER_MANUAL.md) | How does an analyst or a senior work in it? |
 | | [Demo script](DEMO.md) | How do I show it in five minutes? |
 | Operation | [Operations and maintenance](OPERATIONS.md) | How is it run, checked, reset and changed? |
-| | [Deployment](DEPLOY.md) | How could it go online? |
+| | [Deployment](DEPLOY.md) | How is it hosted? |
 | Throughout | [Decisions](../DECISIONS.md) | What was chosen, and what was rejected? |
 | | [Glossary](../GLOSSARY.md) | What do the terms mean? |
 

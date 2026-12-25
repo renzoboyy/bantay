@@ -54,3 +54,8 @@
 - Built the daily reset for the public wallet. The new data is built beside the old and swapped in at the end, because the first way, wiping and then refilling, would have shown visitors errors and lost everything if it stopped halfway.
 - My first swap deadlocked with visitors' transfers as soon as I tested it under real traffic. Each request now holds a shared lock and the swap waits for them, so a request sees the old data or the new, never both.
 - Changed the hosting plan from Render to Vercel for the API. Render's free service can take about a minute to wake, and nobody waits that long for a portfolio link. Rejected a GitHub Actions schedule for the reset, because GitHub switches it off after 60 days without a commit.
+
+## 2026-12-25
+- Put Bantay online: both apps on Vercel, the database on Neon. The first reset filled the empty database in about four seconds, and the scam, the three other attacks and an escalated case all behaved on the live site as they do in the tests.
+- The API connects to Neon's direct address, because the reset sets options and holds a lock that the pooler does not support.
+- Kept Neon's generated `neon.ts` and `package.json` out of the repo. The API is Python, and a `package.json` beside it could confuse the build.
