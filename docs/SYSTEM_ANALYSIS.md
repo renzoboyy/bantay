@@ -66,7 +66,6 @@ There is no existing system to replace, since Bantay is a simulation. The compar
 | Notifying the sender about a hold | Needs customer contact details, which do not exist here |
 | Disputes and refunds | A completed transfer is final by design; a refund is a new transfer |
 | Exported reports | The dashboard answers the same questions live |
-| Public hosting | Live since 2026-12-25. [DEPLOY.md](DEPLOY.md) describes how |
 
 ## 7. Context diagram
 
