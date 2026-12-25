@@ -2,6 +2,8 @@
 
 A simulated instant-transfer ledger with fraud monitoring. *Bantay* is Filipino for "guard".
 
+**Try it: https://bantay-rosy.vercel.app** No sign-in needed. The data resets every day.
+
 > **Synthetic data only.** Bantay is a learning and portfolio project. It uses no real money, accounts or personal data, and has no affiliation with or branding from BSP, InstaPay or any bank. Every institution and person in it is invented.
 
 When Maria sends ₱5,000 to Ben, Bantay:

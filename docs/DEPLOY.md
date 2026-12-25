@@ -1,6 +1,6 @@
 # Deploying Bantay
 
-Bantay runs locally with `docker compose up --build`. This guide is the plan for putting it online for free. **It has not been carried out yet.** The free-plan terms were checked on 2026-12-24.
+Bantay runs locally with `docker compose up --build`. This guide puts it online for free. **It has been live since 2026-12-25** at https://bantay-rosy.vercel.app, with the API at https://bantay-api.vercel.app. The free-plan terms were checked on 2026-12-24.
 
 ## What needs hosting
 
@@ -18,9 +18,9 @@ The database also sleeps when idle, so the first request after a pause is a litt
 
 ### 1. Database (Neon)
 
-1. Create a project in the **AWS Asia Pacific (Singapore)** region with a database named `bantay`.
+1. Create a project in the **AWS Asia Pacific (Singapore)** region. The default database, `neondb`, is fine. The live one runs PostgreSQL 18, while Docker Compose runs 16.
 2. Copy the **direct** connection string, the one without `-pooler` in its host name. The reset and its lock do not work through the pooler.
-3. Keep it out of the repo. It goes into the API project's environment settings only.
+3. Keep it out of the repo. It goes into the API project's environment settings. `neon init` also leaves a copy in `.env.local`, which git ignores, and creates a `package.json` and `neon.ts`: delete those two, because the API is Python and does not use them.
 
 ### 2. API (Vercel)
 
